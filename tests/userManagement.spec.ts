@@ -13,7 +13,7 @@ test.describe('OrangeHRM Admin User Management', () => {
   let authState: SavedAuthState;
 
   // 1. Logs in ONCE before all tests and saves the session in memory
-  test.beforeAll(async ({ browser, baseURL }) => {
+    test.beforeAll(async ({ browser, baseURL }) => {
     const context = await browser.newContext({
       baseURL,
       storageState: undefined,
@@ -22,7 +22,7 @@ test.describe('OrangeHRM Admin User Management', () => {
     const loginPage = new LoginPage(page);
 
     const data = loginPage.getUserData();
-    await loginPage.openWebsite('/');
+    await loginPage.open();
     await loginPage.login(data.credentials.username, data.credentials.password);
 
     authState = await context.storageState();
@@ -40,6 +40,7 @@ test.describe('OrangeHRM Admin User Management', () => {
   test.beforeEach(async ({ adminUserPage }) => {
     await adminUserPage.navigate();
   });
+
   // =========================================================================
   // NEGATIVE FIELD VALIDATIONS (TC01 - TC02)
   // =========================================================================
@@ -86,10 +87,10 @@ test.describe('OrangeHRM Admin User Management', () => {
   // =========================================================================
 
   test('TC07 [Positive] - Sort Username Ascending & Descending', async ({ adminUserPage, page }) => {
-    const suffix = PlaywrightActions.generateRandom('abcdefghijklmnopqrstuvwxyz', 4);
+    const suffix = PlaywrightActions.randomString.toLowerCase();
     const mixedUsernames = [
       `_123alpha_${suffix}`, // Special char (_) + numbers + alphabet
-      `99_beta_${suffix}`,   // Numbers + special char (_) + alphabet
+      `99_beta_${suffix}`, // Numbers + special char (_) + alphabet
     ];
     const seededUsers: CreatedUser[] = [];
     const directions: SortDirection[] = ['Ascending', 'Descending'];
@@ -129,10 +130,8 @@ test.describe('OrangeHRM Admin User Management', () => {
 
     try {
       // 1. [Search - Negative] Search non-existent username -> "No Records Found"
-      const nonExistentUser = `ghost_${PlaywrightActions.generateRandom('abcdefghijklmnopqrstuvwxyz', 5)}`;
+      const nonExistentUser = `ghost_${PlaywrightActions.randomString.toLowerCase()}`;
       await adminUserPage.verifyUserNotInList(nonExistentUser);
-
-
 
       // 2. [Edit - Negative] Duplicate username & password mismatch -> Cancel changes
       await adminUserPage.validateDuplicateEditAndMismatch(user, existingUser);

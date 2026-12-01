@@ -22,9 +22,6 @@ export interface CreatedUser {
 }
 
 export class AdminUserPage extends PlaywrightActions {
-  // --- Stored Dynamic State ---
-  private _generatedPassword: string = '';
-
   // --- Navigation & Loaders ---
   loader = this.page.locator('.oxd-loading-spinner');
   adminLink = this.page.getByRole('navigation').getByRole('link', { name: 'Admin', exact: true });
@@ -84,18 +81,12 @@ export class AdminUserPage extends PlaywrightActions {
     super(page);
   }
 
-  /**
-   * Generates a dynamic password using PlaywrightActions.generateRandom
-   * and explicitly stores it so it can be reused anywhere later.
-   */
-  dynamicPassword(): string {
-    const randomChars = PlaywrightActions.generateRandom('abcdefghijklmnopqrstuvwxyz', 4);
-    this._generatedPassword = `Test@${randomChars}12`;
-    return this._generatedPassword;
-  }
-
-  get storedPassword(): string {
-    return this._generatedPassword;
+  private async runWhen(condition: boolean, action: () => Promise<void>) {
+    const handlers: Record<string, () => Promise<void>> = {
+      true: action,
+      false: async () => { },
+    };
+    await handlers[String(condition)]();
   }
 
   // --- Low-Level Form & Table Helpers ---
@@ -110,20 +101,16 @@ export class AdminUserPage extends PlaywrightActions {
     await this.enterText(this.empInput, searchText);
     await WaitUtils.waitForHidden(this.empSearching);
     await WaitUtils.waitForDropdownVisible(this.empDropdown);
-
     const validOptions: Locator[] = [];
     for (const option of await this.empOptions.all()) {
       const optionText = (await option.innerText()).trim();
-      if (optionText && optionText !== 'No Records Found' && !optionText.includes('Searching')) {
-        validOptions.push(option);
-      }
+      const isValid = Boolean(optionText) && optionText !== 'No Records Found' && !optionText.includes('Searching');
+      isValid && validOptions.push(option);
     }
-
     if (validOptions.length === 0 && searchText !== 'e') {
       await this.selectExistingEmployee('e');
       return;
     }
-
     await this.pickRandom(validOptions).click();
   }
 
@@ -131,9 +118,7 @@ export class AdminUserPage extends PlaywrightActions {
     await WaitUtils.waitForHidden(this.loader);
     const headers = await this.tableHeaders.allInnerTexts();
     const columnIndex = headers.findIndex((header) => header.trim().startsWith(columnName));
-
     if (columnIndex === -1) return [];
-
     return this.tableCards.evaluateAll(
       (rows, targetColumnIndex) =>
         rows
@@ -144,17 +129,9 @@ export class AdminUserPage extends PlaywrightActions {
   }
 
   async navigate() {
-    // Opens baseURL
-    if (!this.page.url().includes('orangehrmlive.com')) {
-      await this.openWebsite('/');
-      await WaitUtils.waitForHidden(this.loader);
-    }
-
-    // Navigate step-by-step via the Admin sidebar menu
-    if (!this.page.url().includes('/admin/viewSystemUsers')) {
-      await this.clickOnElement(this.adminLink);
-    }
-
+    await this.runWhen(!this.page.url().includes('/admin/viewSystemUsers'), async () => {
+      await this.openWebsite('/web/index.php/admin/viewSystemUsers');
+    });
     await WaitUtils.waitForHidden(this.loader);
     await WaitUtils.waitForVisible(this.tableBody);
     await expect(this.tableCards.first().or(this.noRecordsLabel)).toBeVisible();
@@ -162,17 +139,17 @@ export class AdminUserPage extends PlaywrightActions {
 
   async ensureOnListPage() {
     await WaitUtils.waitForHidden(this.loader);
-    if (!this.page.url().includes('/admin/viewSystemUsers') || !(await this.addBtn.isVisible())) {
-      await this.navigate();
-    }
+    await this.runWhen(!this.page.url().includes('/admin/viewSystemUsers') || !(await this.addBtn.isVisible()), () =>
+      this.navigate()
+    );
   }
 
   async ensureSearchFiltersExpanded() {
     await this.ensureOnListPage();
-    if (!(await this.searchUserInput.isVisible())) {
+    await this.runWhen(!(await this.searchUserInput.isVisible()), async () => {
       await this.clickOnElement(this.filterToggleBtn);
       await WaitUtils.waitForVisible(this.searchUserInput);
-    }
+    });
   }
 
   async resetSearch() {
@@ -215,198 +192,218 @@ export class AdminUserPage extends PlaywrightActions {
   }
 
   async fillForm(userData: UserPayload) {
-    if (userData.userRole) await this.selectCustomDropdown(this.roleSelect, userData.userRole);
-    if (userData.employeeSearchText) await this.selectExistingEmployee(userData.employeeSearchText);
-    if (userData.rawEmployee !== undefined) await this.enterText(this.empInput, userData.rawEmployee);
-    if (userData.status) await this.selectCustomDropdown(this.statusSelect, userData.status);
-    if (userData.username !== undefined) await this.enterText(this.usernameInput, userData.username);
-
-    if (userData.enableChangePassword) {
-      await this.clickOnElement(this.changePasswordCheckbox);
-      await WaitUtils.waitForVisible(this.passwordInput);
+    const steps: Array<{ shouldRun: boolean; action: () => Promise<void> }> = [
+      { shouldRun: Boolean(userData.userRole), action: () => this.selectCustomDropdown(this.roleSelect, userData.userRole!) },
+      { shouldRun: Boolean(userData.employeeSearchText), action: () => this.selectExistingEmployee(userData.employeeSearchText!) },
+      { shouldRun: userData.rawEmployee !== undefined, action: () => this.enterText(this.empInput, userData.rawEmployee!) },
+      { shouldRun: Boolean(userData.status), action: () => this.selectCustomDropdown(this.statusSelect, userData.status!) },
+      { shouldRun: userData.username !== undefined, action: () => this.enterText(this.usernameInput, userData.username!) },
+      {
+        shouldRun: Boolean(userData.enableChangePassword),
+        action: async () => {
+          await this.clickOnElement(this.changePasswordCheckbox);
+          await WaitUtils.waitForVisible(this.passwordInput);
+        },
+      },
+      { shouldRun: userData.password !== undefined, action: () => this.enterText(this.passwordInput, userData.password!) },
+      { shouldRun: userData.confirmPassword !== undefined, action: () => this.enterText(this.confirmInput, userData.confirmPassword!) },
+    ];
+    for (const step of steps.filter((s) => s.shouldRun)) {
+      await step.action();
     }
-
-    if (userData.password !== undefined) await this.enterText(this.passwordInput, userData.password);
-    if (userData.confirmPassword !== undefined) await this.enterText(this.confirmInput, userData.confirmPassword);
   }
 
   // =========================================================================
   // SEPARATE CRUD FUNCTIONS (Add User, Search User, Edit User, Delete User)
   // =========================================================================
-
   async addUser(customData?: Partial<UserPayload>): Promise<CreatedUser> {
     const defaultUserData = this.getUserData();
     const role = customData?.userRole ?? this.pickRandom([defaultUserData.roles.admin, defaultUserData.roles.ess]);
     const status = customData?.status ?? defaultUserData.statuses.enabled;
-    const randomSuffix = PlaywrightActions.generateRandom('abcdefghijklmnopqrstuvwxyz', 5);
-    const username = customData?.username ?? `test_add_${randomSuffix}`;
-const password = customData?.password ?? this.dynamicPassword();
-await this.openAddForm();
-await this.fillForm({
-userRole: role,
-employeeSearchText: customData?.employeeSearchText ?? 'a',
-status,
-username,
-password,
-confirmPassword: customData?.confirmPassword ?? password,
-});
-await this.saveForm();
-await AssertUtils.visible(this.toastSuccess);
-await WaitUtils.waitForHidden(this.loader);
-await WaitUtils.waitForVisible(this.tableBody);
-return { username, password, role, status };
-}
-async searchUser(username: string) {
-await this.ensureSearchFiltersExpanded();
-await this.enterText(this.searchUserInput, username);
-await this.clickOnElement(this.searchBtn);
-await WaitUtils.waitForHidden(this.loader);
-}
-async editUser(existingUser: CreatedUser, updates?: Partial<UserPayload>): Promise<CreatedUser> {
+    const username = customData?.username ?? `test_add_${this.randomString.toLowerCase()}`;
+    const password = customData?.password ?? this.dynamicPassword;
+    await this.openAddForm();
+    await this.fillForm({
+      userRole: role,
+      employeeSearchText: customData?.employeeSearchText ?? 'a',
+      status,
+      username,
+      password,
+      confirmPassword: customData?.confirmPassword ?? password,
+    });
+    await this.saveForm();
+    await AssertUtils.visible(this.toastSuccess);
+    await WaitUtils.waitForHidden(this.loader);
+    await WaitUtils.waitForVisible(this.tableBody);
+    return { username, password, role, status };
+  }
 
-const { roles, statuses } = this.getUserData();
-const { admin, ess } = roles;
-const { enabled, disabled } = statuses;
-const newRole = updates?.userRole ?? (existingUser.role === admin ? ess : admin);
-const newStatus = updates?.status ?? (existingUser.status === enabled ? disabled : enabled);
-const randomSuffix = PlaywrightActions.generateRandom('abcdefghijklmnopqrstuvwxyz', 5);
-const newUsername = updates?.username ?? `test_edit_${randomSuffix}`;
-await this.openEditForm(existingUser.username);
-await this.fillForm({
-userRole: newRole,
-status: newStatus,
-username: newUsername,
-...updates,
-});
-await this.saveForm();
-await AssertUtils.visible(this.toastSuccess);
-await WaitUtils.waitForHidden(this.loader);
-await WaitUtils.waitForVisible(this.tableBody);
-return {
-username: newUsername,
-password: updates?.password ?? existingUser.password,
-role: newRole,
-status: newStatus,
-};
-}
-async deleteUser(username: string, confirmDelete = true) {
-await this.searchUser(username);
-await this.clickOnElement(this.deleteRowBtn(username));
-if (confirmDelete) {
-await this.clickOnElement(this.confirmDeleteBtn);
-await AssertUtils.visible(this.toastSuccess);
-await WaitUtils.waitForHidden(this.loader);
-} else {
-await this.clickOnElement(this.cancelDeleteBtn);
-}
-}
-// =========================================================================
-// VERIFICATION & VALIDATION HELPERS
-// =========================================================================
-async verifyUserInList(username: string, expectedRole?: string, expectedStatus?: string) {
-await this.searchUser(username);
-const userRow = this.userRow(username);
-await AssertUtils.visible(userRow);
-if (expectedRole) await AssertUtils.containsText(userRow, expectedRole);
-if (expectedStatus) await AssertUtils.containsText(userRow, expectedStatus);
-}
-async verifyUserNotInList(username: string) {
-await this.searchUser(username);
-await AssertUtils.visible(this.noRecordsLabel);
-}
-async verifyErrorCount(expectedCount: number) {
-await AssertUtils.count(this.errorLabels, expectedCount);
-}
-async verifyFieldError(labelText: string, expectedMessage: string) {
-await AssertUtils.containsText(this.fieldError(labelText), expectedMessage);
-}
-async validateMandatoryFields() {
-const validationData = this.getUserData();
-await this.openAddForm();
-await this.passwordInput.fill('a');
-await this.passwordInput.fill('');
-await this.confirmInput.fill('a');
-await this.confirmInput.fill('');
-await this.confirmInput.blur();
-await this.saveForm();
-await this.verifyErrorCount(validationData.mandatoryFieldLabels.length);
-for (const fieldLabel of validationData.mandatoryFieldLabels) {
-const expectedMessage =
-fieldLabel === 'Confirm Password'
-? validationData.validationMessages.confirmPasswordRequired
-: validationData.validationMessages.required;
-await this.verifyFieldError(fieldLabel, expectedMessage);
-}
-}
-async validateInvalidInputs(existingUsername: string) {
-const validationData = this.getUserData();
-await this.openAddForm();
-const invalidEmployeeSuffix = PlaywrightActions.generateRandom('abcdefghijklmnopqrstuvwxyz', 5);
-const invalidScenarios: { payload: UserPayload; checks: { label: string; message: string }[] }[] = [
-{
-payload: {
-rawEmployee: `invalid_${invalidEmployeeSuffix}`,
-username: 'usr',
-password: 'pass1',
-confirmPassword: this.dynamicPassword(),
-},
-checks: [
-{ label: 'Employee Name', message: validationData.validationMessages.invalidEmployee },
-{ label: 'Username', message: validationData.validationMessages.minUsername },
-{ label: 'Password', message: validationData.validationMessages.minPassword },
-{ label: 'Confirm Password', message: validationData.validationMessages.passwordMismatch },
-],
-},
-{
-payload: { password: PlaywrightActions.generateRandom('ABCDEFGHIJKLMNOPQRSTUVWXYZ', 6) + '1' },
-checks: [{ label: 'Password', message: validationData.validationMessages.missingLowercasePassword }],
-},
-{
-payload: { password: PlaywrightActions.generateRandom('ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz', 8) },
-checks: [{ label: 'Password', message: validationData.validationMessages.missingNumberPassword }],
-},
-{
-payload: { username: existingUsername },
-checks: [{ label: 'Username', message: validationData.validationMessages.duplicateUsername }],
-},
-];
-for (const scenario of invalidScenarios) {
-await this.fillForm(scenario.payload);
-await this.saveForm();
-for (const validationCheck of scenario.checks) {
-await this.verifyFieldError(validationCheck.label, validationCheck.message);
-}
-}
-}
-async validateDuplicateEditAndMismatch(existingUser: CreatedUser, duplicateUsername: string) {
-const validationData = this.getUserData();
-await this.openEditForm(existingUser.username);
-await this.fillForm({
-username: duplicateUsername,
-enableChangePassword: true,
-password: existingUser.password,
-confirmPassword: this.dynamicPassword(),
-});
-await this.saveForm();
-await this.verifyFieldError('Username', validationData.validationMessages.duplicateUsername);
-await this.verifyFieldError('Confirm Password', validationData.validationMessages.passwordMismatch);
-await this.cancelForm();
-}
-// --- Sorting Helpers ---
-private async applySort(sortOrder: SortDirection): Promise<string[]> {
-await this.clickOnElement(this.sortBtn);
-await WaitUtils.waitForDropdownVisible(this.sortDropdown);
-await this.clickOnElement(this.sortOption(sortOrder));
-await WaitUtils.waitForHidden(this.loader);
-return await this.getColumnTexts('Username');
-}
-async sortByUsername(sortOrder: SortDirection): Promise<string[]> {
-await this.ensureOnListPage();
-const currentUsernames = await this.getColumnTexts('Username');
-if (AssertUtils.isSorted(currentUsernames, sortOrder)) {
-const oppositeOrder: SortDirection = sortOrder === 'Ascending' ? 'Descending' : 'Ascending';
-await this.applySort(oppositeOrder);
-}
-return await this.applySort(sortOrder);
-}
+  async searchUser(username: string) {
+    await this.ensureSearchFiltersExpanded();
+    await this.enterText(this.searchUserInput, username);
+    await this.clickOnElement(this.searchBtn);
+    await WaitUtils.waitForHidden(this.loader);
+  }
+
+  async editUser(existingUser: CreatedUser, updates?: Partial<UserPayload>): Promise<CreatedUser> {
+    const { roles, statuses } = this.getUserData();
+    const { admin, ess } = roles;
+    const { enabled, disabled } = statuses;
+    const oppositeRole: Record<string, string> = { [admin]: ess, [ess]: admin };
+    const oppositeStatus: Record<string, string> = { [enabled]: disabled, [disabled]: enabled };
+    const newRole = updates?.userRole ?? oppositeRole[existingUser.role];
+    const newStatus = updates?.status ?? oppositeStatus[existingUser.status];
+    const newUsername = updates?.username ?? `test_edit_${this.randomString.toLowerCase()}`;
+    await this.openEditForm(existingUser.username);
+    await this.fillForm({
+      userRole: newRole,
+      status: newStatus,
+      username: newUsername,
+      ...updates,
+    });
+    await this.saveForm();
+    await AssertUtils.visible(this.toastSuccess);
+    await WaitUtils.waitForHidden(this.loader);
+    await WaitUtils.waitForVisible(this.tableBody);
+    return {
+      username: newUsername,
+      password: updates?.password ?? existingUser.password,
+      role: newRole,
+      status: newStatus,
+    };
+  }
+
+  async deleteUser(username: string, confirmDelete = true) {
+    await this.searchUser(username);
+    await this.clickOnElement(this.deleteRowBtn(username));
+    const deleteHandlers: Record<string, () => Promise<void>> = {
+      true: async () => {
+        await this.clickOnElement(this.confirmDeleteBtn);
+        await AssertUtils.visible(this.toastSuccess);
+        await WaitUtils.waitForHidden(this.loader);
+      },
+      false: () => this.clickOnElement(this.cancelDeleteBtn),
+    };
+    await deleteHandlers[String(confirmDelete)]();
+  }
+
+  // =========================================================================
+  // VERIFICATION & VALIDATION HELPERS
+  // =========================================================================
+  async verifyUserInList(username: string, expectedRole?: string, expectedStatus?: string) {
+    await this.searchUser(username);
+    const userRow = this.userRow(username);
+    await AssertUtils.visible(userRow);
+    await this.runWhen(Boolean(expectedRole), () => AssertUtils.containsText(userRow, expectedRole!));
+    await this.runWhen(Boolean(expectedStatus), () => AssertUtils.containsText(userRow, expectedStatus!));
+  }
+
+  async verifyUserNotInList(username: string) {
+    await this.searchUser(username);
+    await AssertUtils.visible(this.noRecordsLabel);
+  }
+
+  async verifyErrorCount(expectedCount: number) {
+    await AssertUtils.count(this.errorLabels, expectedCount);
+  }
+
+  async verifyFieldError(labelText: string, expectedMessage: string) {
+    await AssertUtils.containsText(this.fieldError(labelText), expectedMessage);
+  }
+
+  async validateMandatoryFields() {
+    const validationData = this.getUserData();
+    const customMessages: Record<string, string> = {
+      'Confirm Password': validationData.validationMessages.confirmPasswordRequired,
+    };
+    await this.openAddForm();
+    await this.passwordInput.fill('a');
+    await this.passwordInput.fill('');
+    await this.confirmInput.fill('a');
+    await this.confirmInput.fill('');
+    await this.confirmInput.blur();
+    await this.saveForm();
+    await this.verifyErrorCount(validationData.mandatoryFieldLabels.length);
+    for (const fieldLabel of validationData.mandatoryFieldLabels) {
+      const expectedMessage = customMessages[fieldLabel] ?? validationData.validationMessages.required;
+      await this.verifyFieldError(fieldLabel, expectedMessage);
+    }
+  }
+
+  async validateInvalidInputs(existingUsername: string) {
+    const validationData = this.getUserData();
+    await this.openAddForm();
+    const invalidScenarios: { payload: UserPayload; checks: { label: string; message: string }[] }[] = [
+      {
+        payload: {
+          rawEmployee: `invalid_${this.randomString.toLowerCase()}`,
+          username: 'usr',
+          password: 'pass1',
+          confirmPassword: this.dynamicPassword,
+        },
+        checks: [
+          { label: 'Employee Name', message: validationData.validationMessages.invalidEmployee },
+          { label: 'Username', message: validationData.validationMessages.minUsername },
+          { label: 'Password', message: validationData.validationMessages.minPassword },
+          { label: 'Confirm Password', message: validationData.validationMessages.passwordMismatch },
+        ],
+      },
+      {
+        payload: { password: `${this.randomString}A1` },
+        checks: [{ label: 'Password', message: validationData.validationMessages.missingLowercasePassword }],
+      },
+      {
+        payload: { password: `${this.randomString}${this.randomString.toLowerCase()}` },
+        checks: [{ label: 'Password', message: validationData.validationMessages.missingNumberPassword }],
+      },
+      {
+        payload: { username: existingUsername },
+        checks: [{ label: 'Username', message: validationData.validationMessages.duplicateUsername }],
+      },
+    ];
+    for (const scenario of invalidScenarios) {
+      await this.fillForm(scenario.payload);
+      await this.saveForm();
+      for (const validationCheck of scenario.checks) {
+        await this.verifyFieldError(validationCheck.label, validationCheck.message);
+      }
+    }
+  }
+
+  async validateDuplicateEditAndMismatch(existingUser: CreatedUser, duplicateUsername: string) {
+    const validationData = this.getUserData();
+    await this.openEditForm(existingUser.username);
+    await this.fillForm({
+      username: duplicateUsername,
+      enableChangePassword: true,
+      password: existingUser.password,
+      confirmPassword: this.dynamicPassword,
+    });
+    await this.saveForm();
+    await this.verifyFieldError('Username', validationData.validationMessages.duplicateUsername);
+    await this.verifyFieldError('Confirm Password', validationData.validationMessages.passwordMismatch);
+    await this.cancelForm();
+  }
+
+  // --- Sorting Helpers ---
+  private async applySort(sortOrder: SortDirection): Promise<string[]> {
+    await this.clickOnElement(this.sortBtn);
+    await WaitUtils.waitForDropdownVisible(this.sortDropdown);
+    await this.clickOnElement(this.sortOption(sortOrder));
+    await WaitUtils.waitForHidden(this.loader);
+    return await this.getColumnTexts('Username');
+  }
+
+  async sortByUsername(sortOrder: SortDirection): Promise<string[]> {
+    await this.ensureOnListPage();
+    const currentUsernames = await this.getColumnTexts('Username');
+    const oppositeOrder: Record<SortDirection, SortDirection> = {
+      Ascending: 'Descending',
+      Descending: 'Ascending',
+    };
+    await this.runWhen(AssertUtils.isSorted(currentUsernames, sortOrder), async () => {
+      await this.applySort(oppositeOrder[sortOrder]);
+    });
+    return await this.applySort(sortOrder);
+  }
 }

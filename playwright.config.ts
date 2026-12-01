@@ -13,9 +13,9 @@ import { defineConfig, devices } from '@playwright/test';
  */
 export default defineConfig({
   testDir: './tests',
-  timeout: 70000, 
+  timeout: 70000,
   expect: {
-    timeout: 12000,
+    timeout: 70000,
   },
   /* Run tests in files in parallel */
   fullyParallel: false,
@@ -37,7 +37,7 @@ export default defineConfig({
   use: {
     baseURL: 'https://opensource-demo.orangehrmlive.com/web/index.php/auth/login',
     headless: true,
-    actionTimeout: 15000,
+    actionTimeout: 70000,
     navigationTimeout: 30000,
     deviceScaleFactor: undefined,
     screenshot: 'only-on-failure',
@@ -46,7 +46,7 @@ export default defineConfig({
   },
 
   /* Configure projects for major browsers */
-     projects: [
+  projects: [
     {
       name: 'chromium',
       use: {

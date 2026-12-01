@@ -19,7 +19,6 @@ export class AssertUtils {
         await expect(locator).toHaveCount(expectedCount);
     }
 
-    // Matches OrangeHRM's MySQL case-insensitive character-code sorting (0-9 -> A-Z -> _)
     private static compare(firstValue: string, secondValue: string, direction: SortDirection): number {
         const normalizedFirstValue = firstValue.trim().toUpperCase();
         const normalizedSecondValue = secondValue.trim().toUpperCase();
