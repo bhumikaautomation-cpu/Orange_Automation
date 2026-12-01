@@ -1,9 +1,9 @@
 {
-    "credentials": {
-        "username": "Admin",
-        "password": "admin123"
-    },
-    "roles": {
+  "credentials": {
+    "username": "Admin",
+    "password": "admin123"
+  },
+  "roles": {
     "admin": "Admin",
     "ess": "ESS"
   },
@@ -11,15 +11,15 @@
     "enabled": "Enabled",
     "disabled": "Disabled"
   },
-    "mandatoryFieldLabels": [
-        "User Role",
-        "Employee Name",
-        "Status",
-        "Username",
-        "Password",
-        "Confirm Password"
-    ],
-      "validationMessages": {
+  "mandatoryFieldLabels": [
+    "User Role",
+    "Employee Name",
+    "Status",
+    "Username",
+    "Password",
+    "Confirm Password"
+  ],
+  "validationMessages": {
     "required": "Required",
     "confirmPasswordRequired": "Passwords do not match",
     "minUsername": "Should be at least 5 characters",
@@ -28,7 +28,11 @@
     "minPassword": "Should have at least 7 characters",
     "missingLowercasePassword": "Your password must contain minimum 1 lower-case letter",
     "missingNumberPassword": "Your password must contain minimum 1 number",
-    "passwordMismatch": "Passwords do not match"
-  }
+    "passwordMismatch": "Passwords do not match",
+    "duplicateJobCategory": "Already exists"
+  },
 
+  "jobCategories": {
+    "nameLabel": "Name"
+  }
 }
