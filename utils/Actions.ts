@@ -70,13 +70,10 @@ export class PlaywrightActions {
         return result;
     }
 
-       // Existing method now reuses generateRandom (keeps old tests working!)
     randomStringGenerator(text: string): string {
         const randomPart = PlaywrightActions.generateRandom('abcdefghijklmnopqrstuvwxyz', 5);
         return `${text}_${randomPart}`;
     }
-
-
     getUserData() {
         return userData;
     }

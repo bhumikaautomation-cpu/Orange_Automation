@@ -1,9 +1,11 @@
 import { BrowserContext } from '@playwright/test';
-import { test } from '../fixtures/baseFixtures';
+import { test, expect } from '../fixtures/baseFixtures';
 import { CreatedUser } from '../pages/AdminUserPage';
 import { LoginPage } from '../pages/LoginPage';
 import { AssertUtils, SortDirection } from '../utils/AssertUtils';
 import { PlaywrightActions } from '../utils/Actions';
+import { WaitUtils } from '../utils/waitUtils';
+
 
 type SavedAuthState = Awaited<ReturnType<BrowserContext['storageState']>>;
 
@@ -101,38 +103,53 @@ test.describe('OrangeHRM Admin User Management', () => {
     await adminUserPage.deleteUser(newUser.username, true);
     await adminUserPage.verifyUserNotInList(newUser.username);
   });
-
   // =========================================================================
   // SORT USERNAME ASCENDING & DESCENDING (TC07)
   // =========================================================================
 
   test('TC07 [Positive] - Sort Username Ascending & Descending', async ({ adminUserPage, page }) => {
     const suffix = PlaywrightActions.generateRandom('abcdefghijklmnopqrstuvwxyz', 4);
-    const mixedUsernames = [
-      `_123alpha_${suffix}`, // Special char (_) + numbers + alphabet
-      `99_beta_${suffix}`,   // Numbers + special char (_) + alphabet
-    ];
-    const seededUsers: CreatedUser[] = [];
+    const specialUsername = `_99alpha_${suffix}`;
     const directions: SortDirection[] = ['Ascending', 'Descending'];
+    let createdUserId: number | undefined;
 
     try {
-      // Seed temporary users with special char + numeric + alphabet combinations
-      for (const username of mixedUsernames) {
-        const user = await adminUserPage.addUser({ username });
-        seededUsers.push(user);
-      }
+      // 1. Fetch a valid empNumber directly from the PIM Employees API
+      const empRes = await page.request.get('/web/index.php/api/v2/pim/employees?limit=1');
+      expect(empRes.ok()).toBeTruthy();
+      const empBody = await empRes.json();
+      const empNumber = empBody.data[0]?.empNumber;
+      expect(empNumber).toBeDefined();
 
-      // Validate Ascending & Descending (sortByUsername flips pre-sorted lists automatically)
+      // 2. Seed the special-character user via API (~300ms)
+      const createRes = await page.request.post('/web/index.php/api/v2/admin/users', {
+        data: {
+          username: specialUsername,
+          password: 'Password@123',
+          status: true,
+          userRoleId: 2,
+          empNumber,
+        },
+      });
+      expect(createRes.ok()).toBeTruthy();
+      const createBody = await createRes.json();
+      createdUserId = createBody.data.id;
+
+      // Reload list once so the seeded user appears in the UI table
+      await page.reload();
+      await WaitUtils.waitForHidden(adminUserPage.loader);
+
+      // 3. Test UI sorting Ascending & Descending
       for (const order of directions) {
         const usernames = await adminUserPage.sortByUsername(order);
         AssertUtils.verifySorted(usernames, order);
       }
     } finally {
-      // Clean up temporary users even if an assertion fails
-      if (!page.isClosed()) {
-        for (const user of seededUsers) {
-          await adminUserPage.deleteUser(user.username, true);
-        }
+      // 4. Clean up via API so teardown is instant
+      if (createdUserId && !page.isClosed()) {
+        await page.request.delete('/web/index.php/api/v2/admin/users', {
+          data: { ids: [createdUserId] },
+        });
       }
     }
   });
