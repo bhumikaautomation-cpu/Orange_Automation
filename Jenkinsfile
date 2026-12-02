@@ -44,11 +44,11 @@ pipeline {
             }
         }
 
-       stage('Type Check') {
-    steps {
-        sh 'npx tsc --noEmit --skipLibCheck tests/*.spec.ts'
-    }
-}
+         stage('Type Check') {
+            steps {
+                sh 'npx tsc --noEmit'
+            }
+        }
 
         stage('Run Playwright Tests') {
             steps {
