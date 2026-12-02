@@ -31,7 +31,6 @@
     "passwordMismatch": "Passwords do not match",
     "duplicateJobCategory": "Already exists"
   },
-
   "jobCategories": {
     "nameLabel": "Name"
   }

@@ -11,10 +11,9 @@ export class WaitUtils {
         await locator.waitFor({ state: 'visible', timeout });
     }
 
-
-     static async waitForHidden(locator: Locator) {
-    await expect(locator.filter({ visible: true })).toHaveCount(0);
-  }
+    static async waitForHidden(locator: Locator) {
+        await expect(locator.filter({ visible: true })).toHaveCount(0);
+    }
 
     static async waitForDropdownVisible(dropdownContainer: Locator) {
         await dropdownContainer.waitFor({ state: 'visible' });

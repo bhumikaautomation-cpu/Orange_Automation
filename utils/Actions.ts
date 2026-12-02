@@ -3,9 +3,43 @@ import userData from '../data/userData.json';
 
 export class PlaywrightActions {
     page: Page;
+    private static _generatedPassword: string = '';
 
     constructor(page: Page) {
         this.page = page;
+    }
+
+    // Single source of truth for random 5-letter string generation
+    static generateRandomString(): string {
+        return Array.from({ length: 5 }, () =>
+            String.fromCharCode(65 + Math.floor(Math.random() * 26))
+        ).join('');
+    }
+
+    static get randomString(): string {
+        return PlaywrightActions.generateRandomString();
+    }
+
+    get randomString(): string {
+        return PlaywrightActions.generateRandomString();
+    }
+
+    // Single centralized dynamic password generator & storage
+    static get dynamicPassword(): string {
+        PlaywrightActions._generatedPassword = `Test@${PlaywrightActions.randomString.toLowerCase()}12`;
+        return PlaywrightActions._generatedPassword;
+    }
+
+    static get storedPassword(): string {
+        return PlaywrightActions._generatedPassword;
+    }
+
+    get dynamicPassword(): string {
+        return PlaywrightActions.dynamicPassword;
+    }
+
+    get storedPassword(): string {
+        return PlaywrightActions.storedPassword;
     }
 
     // open website
@@ -57,23 +91,16 @@ export class PlaywrightActions {
     async getAttributeValue(locatorValue: string | Locator, attributeName: string): Promise<string | null> {
         return await this.findLocator(locatorValue).getAttribute(attributeName);
     }
+
     // Pick a random item from any array
     pickRandom<T>(items: T[]): T {
         return items[Math.floor(Math.random() * items.length)]!;
     }
-    // Reusable random generator for any character set and length
-    static generateRandom(chars: string, length: number): string {
-        let result = '';
-        for (let i = 0; i < length; i++) {
-            result += chars.charAt(Math.floor(Math.random() * chars.length));
-        }
-        return result;
-    }
 
     randomStringGenerator(text: string): string {
-        const randomPart = PlaywrightActions.generateRandom('abcdefghijklmnopqrstuvwxyz', 5);
-        return `${text}_${randomPart}`;
+        return `${text}_${this.randomString.toLowerCase()}`;
     }
+
     getUserData() {
         return userData;
     }

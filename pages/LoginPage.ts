@@ -14,7 +14,8 @@ export class LoginPage extends PlaywrightActions {
   }
 
   async open() {
-    await this.openWebsite('');
+    await this.openWebsite('./login');
+    await WaitUtils.waitForVisible(this.findLocator(this.usernameInput));
     await AssertUtils.visible(this.findLocator(this.usernameInput));
   }
 
@@ -25,5 +26,4 @@ export class LoginPage extends PlaywrightActions {
     await WaitUtils.waitForVisible(this.findLocator(this.header));
     await AssertUtils.exactText(this.findLocator(this.header), 'Dashboard');
   }
-
 }

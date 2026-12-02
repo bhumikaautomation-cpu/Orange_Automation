@@ -44,9 +44,9 @@ pipeline {
             }
         }
 
-        stage('Type Check') {
+         stage('Type Check') {
             steps {
-                sh 'npx tsc --noEmit --skipLibCheck tests/userManagement.spec.ts'
+                sh 'npx tsc --noEmit'
             }
         }
 

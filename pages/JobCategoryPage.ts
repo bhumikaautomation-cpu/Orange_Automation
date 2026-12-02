@@ -51,111 +51,112 @@ export class JobCategoryPage extends PlaywrightActions {
         super(page);
     }
 
-  // =========================================================================
-  // NAVIGATION HELPERS
-  // =========================================================================
-
-  async navigate() {
-    if (!this.page.url().includes('orangehrmlive.com')) {
-      await this.openWebsite('/');
-      await WaitUtils.waitForHidden(this.loader);
+    private async runWhen(condition: boolean, action: () => Promise<void>) {
+        const handlers: Record<string, () => Promise<void>> = {
+            true: action,
+            false: async () => { },
+        };
+        await handlers[String(condition)]();
     }
 
-    if (!this.page.url().includes('/admin/jobCategory')) {
-      if (!this.page.url().includes('/admin/')) {
-        await this.clickOnElement(this.adminLink);
+    // =========================================================================
+    // NAVIGATION HELPERS
+    // =========================================================================
+
+    async navigate() {
+        await this.runWhen(!this.page.url().includes('/admin/jobCategory'), async () => {
+            await this.openWebsite('/web/index.php/admin/jobCategory');
+        });
         await WaitUtils.waitForHidden(this.loader);
-      }
-      await this.clickOnElement(this.jobTopNav);
-      await WaitUtils.waitForDropdownVisible(this.jobCategoriesMenuItem);
-      await this.clickOnElement(this.jobCategoriesMenuItem);
+        await WaitUtils.waitForVisible(this.categoriesTable);
+        await expect(this.tableRows.first().or(this.noRecordsLabel)).toBeVisible();
     }
 
-    await WaitUtils.waitForHidden(this.loader);
-    await WaitUtils.waitForVisible(this.categoriesTable);
-    await expect(this.tableRows.first().or(this.noRecordsLabel)).toBeVisible();
-  }
-
-  async ensureOnListPage() {
-    await WaitUtils.waitForHidden(this.loader);
-    if (!this.page.url().includes('/admin/jobCategory') || !(await this.addBtn.isVisible())) {
-      await this.navigate();
+    async ensureOnListPage() {
+        await WaitUtils.waitForHidden(this.loader);
+        await this.runWhen(!this.page.url().includes('/admin/jobCategory') || !(await this.addBtn.isVisible()), () =>
+            this.navigate()
+        );
     }
-  }
 
-  // =========================================================================
-  // CRUD OPERATIONS (Add, Edit, Delete Single, Delete Multiple)
-  // =========================================================================
+    // =========================================================================
+    // CRUD OPERATIONS (Add, Edit, Delete Single, Delete Multiple)
+    // =========================================================================
 
-  async openAddForm() {
-    await this.ensureOnListPage();
-    await this.clickOnElement(this.addBtn);
-    await WaitUtils.waitForHidden(this.loader);
-    await AssertUtils.visible(this.saveBtn);
-  }
+    async openAddForm() {
+        await this.ensureOnListPage();
+        await this.clickOnElement(this.addBtn);
+        await WaitUtils.waitForHidden(this.loader);
+        await AssertUtils.visible(this.saveBtn);
+    }
 
-  async openEditForm(categoryName: string) {
-    await this.ensureOnListPage();
-    await this.clickOnElement(this.editRowBtn(categoryName));
-    await WaitUtils.waitForHidden(this.loader);
-    await AssertUtils.visible(this.saveBtn);
-    await expect(this.nameInput).toHaveValue(categoryName);
-  }
+    async openEditForm(categoryName: string) {
+        await this.ensureOnListPage();
+        await this.clickOnElement(this.editRowBtn(categoryName));
+        await WaitUtils.waitForHidden(this.loader);
+        await AssertUtils.visible(this.saveBtn);
+        await expect(this.nameInput).toHaveValue(categoryName);
+    }
 
-  async addJobCategory(customName?: string): Promise<string> {
-    const categoryName = customName ?? this.randomStringGenerator('JobCat');
-    await this.openAddForm();
-    await this.enterText(this.nameInput, categoryName);
-    await this.clickOnElement(this.saveBtn);
+    async addJobCategory(customName?: string): Promise<string> {
+        const categoryName = customName ?? this.randomStringGenerator('JobCat');
+        await this.openAddForm();
+        await this.enterText(this.nameInput, categoryName);
+        await this.clickOnElement(this.saveBtn);
+        await AssertUtils.visible(this.toastSuccess);
+        await WaitUtils.waitForHidden(this.loader);
+        await WaitUtils.waitForVisible(this.categoriesTable);
+        await expect(this.tableRows.first()).toBeVisible();
+        return categoryName;
+    }
 
-    await AssertUtils.visible(this.toastSuccess);
-    await WaitUtils.waitForHidden(this.loader);
-    await WaitUtils.waitForVisible(this.categoriesTable);
-    await expect(this.tableRows.first()).toBeVisible();
-    return categoryName;
-  }
+    async editJobCategory(existingName: string, updatedName?: string): Promise<string> {
+        const newName = updatedName ?? this.randomStringGenerator('JobCat_Edit');
+        await this.openEditForm(existingName);
+        await this.enterText(this.nameInput, newName);
+        await this.clickOnElement(this.saveBtn);
+        await AssertUtils.visible(this.toastSuccess);
+        await WaitUtils.waitForHidden(this.loader);
+        await WaitUtils.waitForVisible(this.categoriesTable);
+        await expect(this.tableRows.first()).toBeVisible();
+        return newName;
+    }
 
-  async editJobCategory(existingName: string, updatedName?: string): Promise<string> {
-    const newName = updatedName ?? this.randomStringGenerator('JobCat_Edit');
-    await this.openEditForm(existingName);
-    await this.enterText(this.nameInput, newName);
-    await this.clickOnElement(this.saveBtn);
-
-    await AssertUtils.visible(this.toastSuccess);
-    await WaitUtils.waitForHidden(this.loader);
-    await WaitUtils.waitForVisible(this.categoriesTable);
-    await expect(this.tableRows.first()).toBeVisible();
-    return newName;
-  }
     async deleteJobCategory(categoryName: string, confirmDelete = true) {
         await this.ensureOnListPage();
         await this.clickOnElement(this.deleteRowBtn(categoryName));
-
-        if (confirmDelete) {
-            await this.clickOnElement(this.confirmDeleteBtn);
-            await AssertUtils.visible(this.toastSuccess);
-            await WaitUtils.waitForHidden(this.loader);
-        } else {
-            await this.clickOnElement(this.cancelDeleteBtn);
-        }
+        const deleteHandlers: Record<string, () => Promise<void>> = {
+            true: async () => {
+                await this.clickOnElement(this.confirmDeleteBtn);
+                await AssertUtils.visible(this.toastSuccess);
+                await WaitUtils.waitForHidden(this.loader);
+            },
+            false: () => this.clickOnElement(this.cancelDeleteBtn),
+        };
+        await deleteHandlers[String(confirmDelete)]();
     }
 
     async deleteMultipleJobCategories(categoryNames: string[], confirmDelete = true) {
         await this.ensureOnListPage();
-
         for (const name of categoryNames) {
             await this.clickOnElement(this.rowCheckbox(name));
         }
-
         await AssertUtils.visible(this.deleteSelectedBtn);
         await this.clickOnElement(this.deleteSelectedBtn);
-
-        if (confirmDelete) {
-            await this.clickOnElement(this.confirmDeleteBtn);
-            await AssertUtils.visible(this.toastSuccess);
-            await WaitUtils.waitForHidden(this.loader);
-        } else {
-            await this.clickOnElement(this.cancelDeleteBtn);
+        const deleteHandlers: Record<string, () => Promise<void>> = {
+            true: async () => {
+                await this.clickOnElement(this.confirmDeleteBtn);
+                await AssertUtils.visible(this.toastSuccess);
+                await WaitUtils.waitForHidden(this.loader);
+            },
+            false: () => this.clickOnElement(this.cancelDeleteBtn),
+        };
+        await deleteHandlers[String(confirmDelete)]();
+    }
+    async cleanupJobCategories(categoryNames: string[]) {
+        for (const name of categoryNames) {
+            const exists = (await this.categoryRow(name).count()) > 0;
+            exists && (await this.deleteJobCategory(name, true));
         }
     }
 
@@ -176,16 +177,13 @@ export class JobCategoryPage extends PlaywrightActions {
     async validateRequiredAndDuplicate(existingCategoryName: string) {
         const data = this.getUserData();
         await this.openAddForm();
-
         // 1. Empty submit -> "Required"
         await this.clickOnElement(this.saveBtn);
         await AssertUtils.containsText(this.fieldError('Name'), data.validationMessages.required);
-
         // 2. Duplicate name -> "Already exists"
         await this.enterText(this.nameInput, existingCategoryName);
         await this.clickOnElement(this.saveBtn);
         await AssertUtils.containsText(this.fieldError('Name'), data.validationMessages.duplicateJobCategory);
-
         await this.clickOnElement(this.cancelBtn);
         await WaitUtils.waitForHidden(this.loader);
     }
