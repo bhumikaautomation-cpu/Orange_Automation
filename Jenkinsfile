@@ -1,5 +1,5 @@
 def REGISTRY = 'mcr.microsoft.com'
-def IMAGE_TAG = 'playwright:v1.58.2-noble'
+def IMAGE_TAG = 'playwright:v1.65.1-noble'
 
 pipeline {
     agent {
@@ -44,11 +44,11 @@ pipeline {
             }
         }
 
-        stage('Type Check') {
-            steps {
-                sh 'npx tsc --noEmit --skipLibCheck tests/userManagement.spec.ts'
-            }
-        }
+       stage('Type Check') {
+    steps {
+        sh 'npx tsc --noEmit --skipLibCheck tests/*.spec.ts'
+    }
+}
 
         stage('Run Playwright Tests') {
             steps {
