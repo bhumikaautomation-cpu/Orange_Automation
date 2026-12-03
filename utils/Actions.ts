@@ -8,7 +8,7 @@ export class PlaywrightActions {
         this.page = page;
     }
 
-    static generateRandomString(): string {
+    get random(): string {
         const letters = Array.from({ length: 4 }, () =>
             String.fromCharCode(97 + Math.floor(Math.random() * 26))
         ).join('');
@@ -19,7 +19,7 @@ export class PlaywrightActions {
     async runWhen(condition: boolean, action: () => Promise<void>): Promise<void> {
         const handlers: Record<string, () => Promise<void>> = {
             true: action,
-            false: async () => {},
+            false: async () => { },
         };
         await handlers[String(condition)]();
     }

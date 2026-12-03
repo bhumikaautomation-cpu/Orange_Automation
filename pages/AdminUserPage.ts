@@ -165,8 +165,8 @@ export class AdminUserPage extends PlaywrightActions {
     const userData = this.getUserData();
     const role = customData?.role ?? userData.roles.ess;
     const status = customData?.status ?? userData.statuses.enabled;
-    const username = customData?.username ?? `test_add_${PlaywrightActions.generateRandomString()}`;
-    const password = customData?.password ?? `Test@${PlaywrightActions.generateRandomString()}`;
+    const username = customData?.username ?? `test_add_${this.random}`;
+    const password = customData?.password ?? `Test@${this.random}`;
 
     await this.openAddForm();
     await this.fillForm({
@@ -203,7 +203,7 @@ export class AdminUserPage extends PlaywrightActions {
 
     const newRole = oppositeRole[existingUser.role] ?? userData.roles.admin;
     const newStatus = oppositeStatus[existingUser.status] ?? userData.statuses.disabled;
-    const newUsername = `test_edit_${PlaywrightActions.generateRandomString()}`;
+    const newUsername = `test_edit_${this.random}`;
 
     await this.openEditForm(existingUser.username);
     await this.fillForm({ role: newRole, status: newStatus, username: newUsername });
@@ -271,15 +271,14 @@ export class AdminUserPage extends PlaywrightActions {
   async validateInvalidInputs(existingUsername?: string) {
     const targetUsername = existingUsername ?? (await this.getExistingUsername());
     const validationData = this.getUserData();
-    const random = PlaywrightActions.generateRandomString();
     await this.openAddForm();
     const invalidScenarios: { payload: Partial<UserPayload>; checks: { label: string; message: string }[] }[] = [
       {
         payload: {
-          rawEmployee: `invalid_${random}`,
+          rawEmployee: `invalid_${this.random}`,
           username: 'usr',
           password: 'pass1',
-          confirmPassword: `Test@${random}`,
+          confirmPassword: `Test@${this.random}`,
         },
         checks: [
           { label: 'Employee Name', message: validationData.validationMessages.invalidEmployee },
@@ -289,11 +288,11 @@ export class AdminUserPage extends PlaywrightActions {
         ],
       },
       {
-        payload: { password: `TEST@${random.toUpperCase()}` },
+        payload: { password: `TEST@${this.random.toUpperCase()}` },
         checks: [{ label: 'Password', message: validationData.validationMessages.missingLowercasePassword }],
       },
       {
-        payload: { password: `Test@${random.replace(/\d/g, 'a')}` },
+        payload: { password: `Test@${this.random.replace(/\d/g, 'a')}` },
         checks: [{ label: 'Password', message: validationData.validationMessages.missingNumberPassword }],
       },
       {
@@ -317,7 +316,7 @@ export class AdminUserPage extends PlaywrightActions {
       username: duplicateUsername,
       enableChangePassword: true,
       password: existingUser.password,
-      confirmPassword: `Test@${PlaywrightActions.generateRandomString()}`,
+      confirmPassword: `Test@${this.random}`,
     });
     await this.clickOnElement(this.saveBtn);
     await AssertUtils.containsText(this.fieldError('Username'), validationData.validationMessages.duplicateUsername);
@@ -335,8 +334,7 @@ export class AdminUserPage extends PlaywrightActions {
   }
 
   async verifyUsernameSorting(directions: SortDirection[] = ['Ascending', 'Descending']) {
-    const random = PlaywrightActions.generateRandomString();
-    const seededUsernames = [`_123alpha_${random}`, `99_beta_${random}`];
+    const seededUsernames = [`_123alpha_${this.random}`, `99_beta_${this.random}`];
     try {
       for (const username of seededUsernames) {
         await this.addUser({ username });

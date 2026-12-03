@@ -1,5 +1,4 @@
 import { test } from '../fixtures/baseFixtures';
-import { PlaywrightActions } from '../utils/Actions';
 
 test.describe('OrangeHRM Admin User Management', () => {
   test('TC01 [Negative] - Mandatory fields validation', async ({ adminUserPage }) => {
@@ -48,7 +47,7 @@ test.describe('OrangeHRM Admin User Management', () => {
 
   test('TC08 [Negative] - Search, Edit & Delete negative scenarios on newly created user', async ({ adminUserPage }) => {
     await adminUserPage.withTempUser(async (user) => {
-      await adminUserPage.verifyUserNotInList(`ghost_${PlaywrightActions.generateRandomString()}`);
+      await adminUserPage.verifyUserNotInList(`ghost_${adminUserPage.random}`);
       await adminUserPage.validateDuplicateEditAndMismatch(user);
       await adminUserPage.verifyUserInList(user.username, user.role, user.status);
       await adminUserPage.deleteUser(user.username, false);
