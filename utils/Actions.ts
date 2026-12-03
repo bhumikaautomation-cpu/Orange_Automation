@@ -3,46 +3,27 @@ import userData from '../data/userData.json';
 
 export class PlaywrightActions {
     page: Page;
-    private static _generatedPassword: string = '';
 
     constructor(page: Page) {
         this.page = page;
     }
 
-    // Single source of truth for random 5-letter string generation
-    static generateRandomString(): string {
-        return Array.from({ length: 5 }, () =>
-            String.fromCharCode(65 + Math.floor(Math.random() * 26))
+    get random(): string {
+        const letters = Array.from({ length: 4 }, () =>
+            String.fromCharCode(97 + Math.floor(Math.random() * 26))
         ).join('');
+        const digits = String(Math.floor(10 + Math.random() * 90));
+        return `${letters}${digits}`;
     }
 
-    static get randomString(): string {
-        return PlaywrightActions.generateRandomString();
+    async runWhen(condition: boolean, action: () => Promise<void>): Promise<void> {
+        const handlers: Record<string, () => Promise<void>> = {
+            true: action,
+            false: async () => { },
+        };
+        await handlers[String(condition)]();
     }
 
-    get randomString(): string {
-        return PlaywrightActions.generateRandomString();
-    }
-
-    // Single centralized dynamic password generator & storage
-    static get dynamicPassword(): string {
-        PlaywrightActions._generatedPassword = `Test@${PlaywrightActions.randomString.toLowerCase()}12`;
-        return PlaywrightActions._generatedPassword;
-    }
-
-    static get storedPassword(): string {
-        return PlaywrightActions._generatedPassword;
-    }
-
-    get dynamicPassword(): string {
-        return PlaywrightActions.dynamicPassword;
-    }
-
-    get storedPassword(): string {
-        return PlaywrightActions.storedPassword;
-    }
-
-    // open website
     async openWebsite(url: string): Promise<void> {
         await this.page.goto(url, {
             waitUntil: 'domcontentloaded',
@@ -57,8 +38,7 @@ export class PlaywrightActions {
     }
 
     async clickOnElement(locatorValue: string | Locator): Promise<void> {
-        const locator = this.findLocator(locatorValue);
-        await locator.click();
+        await this.findLocator(locatorValue).click();
     }
 
     async enterText(locatorValue: string | Locator, text: string): Promise<void> {
@@ -90,15 +70,6 @@ export class PlaywrightActions {
 
     async getAttributeValue(locatorValue: string | Locator, attributeName: string): Promise<string | null> {
         return await this.findLocator(locatorValue).getAttribute(attributeName);
-    }
-
-    // Pick a random item from any array
-    pickRandom<T>(items: T[]): T {
-        return items[Math.floor(Math.random() * items.length)]!;
-    }
-
-    randomStringGenerator(text: string): string {
-        return `${text}_${this.randomString.toLowerCase()}`;
     }
 
     getUserData() {
