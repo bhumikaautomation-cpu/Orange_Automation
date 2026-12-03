@@ -1,179 +1,363 @@
-import { Page, Locator } from '@playwright/test';
+import { Page, expect } from '@playwright/test';
 import { PlaywrightActions } from '../utils/Actions';
-import { AssertUtils } from '../utils/AssertUtils';
+import { AssertUtils, SortDirection } from '../utils/AssertUtils';
 import { WaitUtils } from '../utils/waitUtils';
 
 export interface UserPayload {
-    userRole?: string;
-    employeeSearchText?: string;
-    rawEmployee?: string;
-    status?: string;
-    username?: string;
-    password?: string;
-    confirmPassword?: string;
+  role: string;
+  employeePrefix: string;
+  rawEmployee: string;
+  status: string;
+  username: string;
+  enableChangePassword: boolean;
+  password: string;
+  confirmPassword: string;
+}
+
+export interface CreatedUser {
+  role: string;
+  status: string;
+  username: string;
+  password: string;
 }
 
 export class AdminUserPage extends PlaywrightActions {
-    loader = '.oxd-loading-spinner';
-    adminLink = 'a[href*="viewAdminModule"]';
-    addBtn = 'button:has-text("Add")';
-    searchUserInput = '.oxd-input-group:has(label:has-text("Username")) input';
-    searchBtn = 'button[type="submit"]:has-text("Search")';
-    tableBody = '.oxd-table-body';
-    tableUserCells = '.oxd-table-body .oxd-table-card .oxd-table-cell:nth-child(2)';
-    tableEmployeeCells = '.oxd-table-body .oxd-table-card .oxd-table-cell:nth-child(4)';
-    sortBtn = '.oxd-table-header-cell:has-text("Username") .oxd-table-header-sort';
-    sortDropdown = '.oxd-table-header-sort-dropdown.--active';
-    toastSuccess = '.oxd-toast--success';
+  loader = this.page.locator('.oxd-loading-spinner');
+  adminLink = this.page.getByRole('navigation').getByRole('link', { name: 'Admin', exact: true });
 
-    roleSelect = '.oxd-input-group:has(label:has-text("User Role")) .oxd-select-text';
-    empInput = '.oxd-input-group:has(label:has-text("Employee Name")) input';
-    empSearching = '.oxd-autocomplete-option:has-text("Searching")';
-    empDropdown = '.oxd-autocomplete-dropdown';
-    empOptions = '.oxd-autocomplete-dropdown .oxd-autocomplete-option';
-    statusSelect = '.oxd-input-group:has(label:has-text("Status")) .oxd-select-text';
-    usernameInput = '.oxd-input-group:has(label:has-text("Username")) input';
-    passwordInput = '.oxd-input-group:has(label:text-is("Password")) input';
-    confirmInput = '.oxd-input-group:has(label:has-text("Confirm Password")) input';
-    saveBtn = 'button[type="submit"]:has-text("Save")';
-    errorLabels = '.oxd-input-field-error-message';
+  fieldContainer = (labelText: string) =>
+    this.page.locator('.oxd-input-group').filter({
+      has: this.page.locator('label', { hasText: new RegExp(`^${labelText}$`) }),
+    });
+  dropdownByLabel = (labelText: string) => this.fieldContainer(labelText).locator('.oxd-select-text');
+  inputByLabel = (labelText: string) => this.fieldContainer(labelText).locator('input');
+  fieldError = (labelText: string) => this.fieldContainer(labelText).locator('.oxd-input-field-error-message');
 
-    constructor(page: Page) {
-        super(page);
-    }
+  searchUsernameInput = this.inputByLabel('Username');
+  searchBtn = this.page.getByRole('button', { name: 'Search' });
+  resetBtn = this.page.getByRole('button', { name: 'Reset' });
 
-    static randomm(chars: string, length: number) {
-  let result = '';
+  addBtn = this.page.getByRole('button', { name: 'Add' });
+  usersTable = this.page.locator('.oxd-table');
+  tableBody = this.usersTable.locator('.oxd-table-body');
+  tableCards = this.tableBody.locator('.oxd-table-card');
+  noRecordsLabel = this.page.locator('.orangehrm-horizontal-padding').getByText('No Records Found');
+  sortBtn = this.usersTable.locator('.oxd-table-header-cell', { hasText: 'Username' }).locator('.oxd-table-header-sort-icon');
+  sortDropdown = this.usersTable.locator('.oxd-table-header-sort-dropdown.--active');
+  sortOption = (direction: SortDirection) => this.sortDropdown.getByText(direction, { exact: true });
 
-  for (let i = 0; i < length; i++) {
-    const randomIndex = Math.floor(Math.random() * chars.length);
-    result = result + chars[randomIndex];
+  userRow = (username: string) =>
+    this.tableCards.filter({
+      has: this.page.locator('[role="cell"]', { hasText: new RegExp(`^${username}$`) }),
+    });
+  editRowBtn = (username: string) => this.userRow(username).locator('.bi-pencil-fill');
+  deleteRowBtn = (username: string) => this.userRow(username).locator('.bi-trash');
+
+  formRoleDropdown = this.dropdownByLabel('User Role');
+  employeeInput = this.inputByLabel('Employee Name');
+  autocompleteOptions = this.page.locator('[role="listbox"] [role="option"]');
+  formStatusDropdown = this.dropdownByLabel('Status');
+  usernameInput = this.inputByLabel('Username');
+  changePasswordCheckbox = this.page.locator('.oxd-checkbox-input');
+  passwordInput = this.inputByLabel('Password');
+  confirmInput = this.inputByLabel('Confirm Password');
+  saveBtn = this.page.getByRole('button', { name: 'Save' });
+  cancelBtn = this.page.getByRole('button', { name: 'Cancel' });
+
+  toastSuccess = this.page.locator('.oxd-toast--success');
+  confirmDeleteBtn = this.page.getByRole('dialog').getByRole('button', { name: 'Yes, Delete' });
+  cancelDeleteBtn = this.page.getByRole('dialog').getByRole('button', { name: 'No, Cancel' });
+  errorLabels = this.page.locator('.oxd-input-field-error-message');
+
+  constructor(page: Page) {
+    super(page);
   }
 
-  return result;
-}
+  private async waitForTableLoaded(requireRows = false) {
+    await WaitUtils.waitForHidden(this.loader);
+    await WaitUtils.waitForVisible(this.usersTable);
+    await expect(requireRows ? this.tableCards.first() : this.tableCards.first().or(this.noRecordsLabel)).toBeVisible();
+  }
 
+  private async submitAndVerifyToast() {
+    await this.clickOnElement(this.saveBtn);
+    await AssertUtils.visible(this.toastSuccess);
+    await this.waitForTableLoaded(true);
+  }
 
-    static pickRandom<T>(items: T[]): T {
-        return items[Math.floor(Math.random() * items.length)];
+  async navigate() {
+    await this.runWhen(!this.page.url().includes('/admin/viewSystemUsers'), () =>
+      this.clickOnElement(this.adminLink)
+    );
+    await this.waitForTableLoaded();
+  }
+
+  async ensureOnListPage() {
+    await WaitUtils.waitForHidden(this.loader);
+    await this.runWhen(!this.page.url().includes('/admin/viewSystemUsers') || !(await this.addBtn.isVisible()), () =>
+      this.navigate()
+    );
+  }
+
+  async getColumnTexts(headerName: string): Promise<string[]> {
+    const headers = await this.usersTable.locator('[role="columnheader"]').allInnerTexts();
+    const colIndex = headers.findIndex((text) => text.trim().startsWith(headerName));
+    await WaitUtils.waitForVisible(this.tableCards.first());
+    return await this.tableCards.evaluateAll(
+      (cards, idx) =>
+        cards
+          .map((card) => card.querySelectorAll('[role="cell"]')[idx]?.textContent?.trim() ?? '')
+          .filter(Boolean),
+      colIndex
+    );
+  }
+
+  async getExistingUsername(): Promise<string> {
+    await this.ensureOnListPage();
+    return (await this.getColumnTexts('Username'))[0] ?? 'Admin';
+  }
+
+  async selectDropdown(dropdown: ReturnType<typeof this.dropdownByLabel>, optionText: string) {
+    await this.clickOnElement(dropdown);
+    const option = this.page.locator('[role="listbox"] [role="option"]', { hasText: optionText }).first();
+    await WaitUtils.waitForDropdownVisible(option);
+    await this.clickOnElement(option);
+  }
+
+  async selectEmployee(prefix = 'a') {
+    await this.enterText(this.employeeInput, prefix);
+    await expect(this.autocompleteOptions.first()).not.toHaveText('Searching....');
+    await WaitUtils.waitForDropdownVisible(this.autocompleteOptions.first());
+    await this.clickOnElement(this.autocompleteOptions.first());
+  }
+
+  async fillForm(data: Partial<UserPayload>) {
+    const steps: { enabled: boolean; run: () => Promise<void> }[] = [
+      { enabled: Boolean(data.role), run: () => this.selectDropdown(this.formRoleDropdown, data.role!) },
+      { enabled: Boolean(data.employeePrefix), run: () => this.selectEmployee(data.employeePrefix) },
+      { enabled: Boolean(data.rawEmployee), run: () => this.enterText(this.employeeInput, data.rawEmployee!) },
+      { enabled: Boolean(data.status), run: () => this.selectDropdown(this.formStatusDropdown, data.status!) },
+      { enabled: Boolean(data.username), run: () => this.enterText(this.usernameInput, data.username!) },
+      { enabled: Boolean(data.enableChangePassword), run: () => this.clickOnElement(this.changePasswordCheckbox) },
+      { enabled: Boolean(data.password), run: () => this.enterText(this.passwordInput, data.password!) },
+      { enabled: Boolean(data.confirmPassword), run: () => this.enterText(this.confirmInput, data.confirmPassword!) },
+    ];
+    for (const step of steps) {
+      await this.runWhen(step.enabled, step.run);
     }
+  }
 
-    static dynamicPassword() {
-        return (
-            this.randomm('ABCDEFGHIJKLMNOPQRSTUVWXYZ', 2) +
-            this.randomm('abcdefghijklmnopqrstuvwxyz', 4) +
-            this.randomm('0123456789', 2) +
-            '@'
-        );
+  async openAddForm() {
+    await this.ensureOnListPage();
+    await this.clickOnElement(this.addBtn);
+    await WaitUtils.waitForHidden(this.loader);
+    await AssertUtils.visible(this.saveBtn);
+  }
+
+  async openEditForm(username: string) {
+    await this.searchUser(username);
+    await this.clickOnElement(this.editRowBtn(username));
+    await WaitUtils.waitForHidden(this.loader);
+    await AssertUtils.visible(this.saveBtn);
+    await expect(this.usernameInput).toHaveValue(username);
+  }
+  async addUser(customData?: Partial<UserPayload>): Promise<CreatedUser> {
+    const userData = this.getUserData();
+    const role = customData?.role ?? userData.roles.ess;
+    const status = customData?.status ?? userData.statuses.enabled;
+    const username = customData?.username ?? `test_add_${this.random}`;
+    const password = customData?.password ?? `Test@${this.random}`;
+
+    await this.openAddForm();
+    await this.fillForm({
+      role,
+      employeePrefix: customData?.employeePrefix ?? 'a',
+      status,
+      username,
+      password,
+      confirmPassword: password,
+    });
+    await this.submitAndVerifyToast();
+    return { role, status, username, password };
+  }
+
+  async searchUser(username: string) {
+    await this.ensureOnListPage();
+    await this.clickOnElement(this.resetBtn);
+    await WaitUtils.waitForHidden(this.loader);
+    await this.enterText(this.searchUsernameInput, username);
+    await this.clickOnElement(this.searchBtn);
+    await this.waitForTableLoaded();
+  }
+
+  async editUser(existingUser: CreatedUser): Promise<CreatedUser> {
+    const userData = this.getUserData();
+    const oppositeRole: Record<string, string> = {
+      [userData.roles.admin]: userData.roles.ess,
+      [userData.roles.ess]: userData.roles.admin,
+    };
+    const oppositeStatus: Record<string, string> = {
+      [userData.statuses.enabled]: userData.statuses.disabled,
+      [userData.statuses.disabled]: userData.statuses.enabled,
+    };
+
+    const newRole = oppositeRole[existingUser.role] ?? userData.roles.admin;
+    const newStatus = oppositeStatus[existingUser.status] ?? userData.statuses.disabled;
+    const newUsername = `test_edit_${this.random}`;
+
+    await this.openEditForm(existingUser.username);
+    await this.fillForm({ role: newRole, status: newStatus, username: newUsername });
+    await this.submitAndVerifyToast();
+    return { ...existingUser, role: newRole, status: newStatus, username: newUsername };
+  }
+
+  async deleteUser(username: string, confirmDelete = true) {
+    await this.searchUser(username);
+    await this.clickOnElement(this.deleteRowBtn(username));
+    const deleteHandlers: Record<string, () => Promise<void>> = {
+      true: async () => {
+        await this.clickOnElement(this.confirmDeleteBtn);
+        await AssertUtils.visible(this.toastSuccess);
+        await WaitUtils.waitForHidden(this.loader);
+      },
+      false: () => this.clickOnElement(this.cancelDeleteBtn),
+    };
+    await deleteHandlers[String(confirmDelete)]();
+  }
+
+  async withTempUser(runTest: (user: CreatedUser) => Promise<void>) {
+    const user = await this.addUser();
+    try {
+      await runTest(user);
+    } finally {
+      await this.runWhen(!this.page.isClosed(), () => this.deleteUser(user.username, true));
     }
+  }
 
-    static shortString(len = 4) {
-        return this.randomm('abcdefghijklmnopqrstuvwxyz0123456789', len);
+  async verifyUserInList(username: string, expectedRole?: string, expectedStatus?: string) {
+    await this.searchUser(username);
+    const userRow = this.userRow(username);
+    await AssertUtils.visible(userRow);
+    await this.runWhen(Boolean(expectedRole), () => AssertUtils.containsText(userRow, expectedRole!));
+    await this.runWhen(Boolean(expectedStatus), () => AssertUtils.containsText(userRow, expectedStatus!));
+  }
+
+  async verifyUserNotInList(username: string) {
+    await this.searchUser(username);
+    await AssertUtils.visible(this.noRecordsLabel);
+  }
+
+  async validateMandatoryFields() {
+    const validationData = this.getUserData();
+    const customMessages: Record<string, string> = {
+      'Confirm Password': validationData.validationMessages.confirmPasswordRequired,
+    };
+    await this.openAddForm();
+    await this.passwordInput.fill('a');
+    await this.passwordInput.fill('');
+    await this.confirmInput.fill('a');
+    await this.confirmInput.fill('');
+    await this.confirmInput.blur();
+    await this.clickOnElement(this.saveBtn);
+    await AssertUtils.count(this.errorLabels, validationData.mandatoryFieldLabels.length);
+    for (const fieldLabel of validationData.mandatoryFieldLabels) {
+      await AssertUtils.containsText(
+        this.fieldError(fieldLabel),
+        customMessages[fieldLabel] ?? validationData.validationMessages.required
+      );
     }
+  }
 
-    static passwordNoLowercase(len = 8) {
-        return this.randomm('ABCDEFGHIJKLMNOPQRSTUVWXYZ', len - 2) + this.randomm('0123456789', 2);
+  async validateInvalidInputs(existingUsername?: string) {
+    const targetUsername = existingUsername ?? (await this.getExistingUsername());
+    const validationData = this.getUserData();
+    await this.openAddForm();
+    const invalidScenarios: { payload: Partial<UserPayload>; checks: { label: string; message: string }[] }[] = [
+      {
+        payload: {
+          rawEmployee: `invalid_${this.random}`,
+          username: 'usr',
+          password: 'pass1',
+          confirmPassword: `Test@${this.random}`,
+        },
+        checks: [
+          { label: 'Employee Name', message: validationData.validationMessages.invalidEmployee },
+          { label: 'Username', message: validationData.validationMessages.minUsername },
+          { label: 'Password', message: validationData.validationMessages.minPassword },
+          { label: 'Confirm Password', message: validationData.validationMessages.passwordMismatch },
+        ],
+      },
+      {
+        payload: { password: `TEST@${this.random.toUpperCase()}` },
+        checks: [{ label: 'Password', message: validationData.validationMessages.missingLowercasePassword }],
+      },
+      {
+        payload: { password: `Test@${this.random.replace(/\d/g, 'a')}` },
+        checks: [{ label: 'Password', message: validationData.validationMessages.missingNumberPassword }],
+      },
+      {
+        payload: { username: targetUsername },
+        checks: [{ label: 'Username', message: validationData.validationMessages.duplicateUsername }],
+      },
+    ];
+    for (const scenario of invalidScenarios) {
+      await this.fillForm(scenario.payload);
+      await this.clickOnElement(this.saveBtn);
+      for (const check of scenario.checks) {
+        await AssertUtils.containsText(this.fieldError(check.label), check.message);
+      }
     }
+  }
 
-    static passwordNoNumber(len = 8) {
-        return this.randomm('ABCDEFGHIJKLMNOPQRSTUVWXYZ', 2) + this.randomm('abcdefghijklmnopqrstuvwxyz', len - 2);
-    }
+  async validateDuplicateEditAndMismatch(existingUser: CreatedUser, duplicateUsername = 'Admin') {
+    const validationData = this.getUserData();
+    await this.openEditForm(existingUser.username);
+    await this.fillForm({
+      username: duplicateUsername,
+      enableChangePassword: true,
+      password: existingUser.password,
+      confirmPassword: `Test@${this.random}`,
+    });
+    await this.clickOnElement(this.saveBtn);
+    await AssertUtils.containsText(this.fieldError('Username'), validationData.validationMessages.duplicateUsername);
+    await AssertUtils.containsText(this.fieldError('Confirm Password'), validationData.validationMessages.passwordMismatch);
+    await this.clickOnElement(this.cancelBtn);
+    await this.waitForTableLoaded();
+  }
 
-    async selectCustomDropdown(trigger: string, optionText: string) {
-        await this.clickOnElement(trigger);
-        const option = this.page.getByRole('option', { name: optionText, exact: true });
-        await WaitUtils.waitForDropdownVisible(option);
-        await option.click();
-    }
+  private async applySort(sortOrder: SortDirection): Promise<string[]> {
+    await this.clickOnElement(this.sortBtn);
+    await WaitUtils.waitForDropdownVisible(this.sortDropdown);
+    await this.clickOnElement(this.sortOption(sortOrder));
+    await WaitUtils.waitForHidden(this.loader);
+    return await this.getColumnTexts('Username');
+  }
 
-    async selectExistingEmployee(searchText: string) {
-        await this.enterText(this.empInput, searchText);
-        await WaitUtils.waitForHidden(this.findLocator(this.empSearching));
-        await WaitUtils.waitForDropdownVisible(this.findLocator(this.empDropdown));
-
-        const validOptions: Locator[] = [];
-        for (const opt of await this.findLocator(this.empOptions).all()) {
-            const txt = (await opt.innerText()).trim();
-            if (txt && txt !== 'No Records Found' && !txt.includes('Searching')) validOptions.push(opt);
+  async verifyUsernameSorting(directions: SortDirection[] = ['Ascending', 'Descending']) {
+    const seededUsernames = [`_123alpha_${this.random}`, `99_beta_${this.random}`];
+    try {
+      for (const username of seededUsernames) {
+        await this.addUser({ username });
+      }
+      for (const sortOrder of directions) {
+        await this.ensureOnListPage();
+        const currentUsernames = await this.getColumnTexts('Username');
+        const oppositeOrder: Record<SortDirection, SortDirection> = {
+          Ascending: 'Descending',
+          Descending: 'Ascending',
+        };
+        await this.runWhen(AssertUtils.isSorted(currentUsernames, sortOrder), async () => {
+          await this.applySort(oppositeOrder[sortOrder]);
+        });
+        const sortedUsernames = await this.applySort(sortOrder);
+        AssertUtils.verifySorted(sortedUsernames, sortOrder);
+      }
+    } finally {
+      await this.runWhen(!this.page.isClosed(), async () => {
+        for (const username of seededUsernames) {
+          await this.deleteUser(username, true);
         }
-        await AdminUserPage.pickRandom(validOptions).click();
+      });
     }
-
-    async getAllCellTexts(selector: string) {
-        await WaitUtils.waitForHidden(this.findLocator(this.loader));
-        const list: string[] = [];
-        for (const cell of await this.findLocator(selector).all()) {
-            const val = (await cell.innerText()).trim();
-            if (val) list.push(val);
-        }
-        return list;
-    }
-
-    async navigate() {
-        await this.clickOnElement(this.adminLink);
-        await WaitUtils.waitForHidden(this.findLocator(this.loader));
-        await WaitUtils.waitForVisible(this.findLocator(this.tableBody));
-    }
-
-    async getExistingUsername() {
-        return AdminUserPage.pickRandom(await this.getAllCellTexts(this.tableUserCells));
-    }
-
-    async getExistingEmployeeFirstName() {
-        const emp = AdminUserPage.pickRandom(await this.getAllCellTexts(this.tableEmployeeCells));
-        return emp.split(' ')[0];
-    }
-
-    async openAddForm() {
-        await this.clickOnElement(this.addBtn);
-        await AssertUtils.visible(this.findLocator(this.saveBtn));
-    }
-
-    async submit() {
-        await this.clickOnElement(this.saveBtn);
-    }
-
-    fieldError(label: string) {
-        return this.findLocator(`.oxd-input-group:has(label:text-is("${label}")) .oxd-input-field-error-message`);
-    }
-
-    async fillForm(data: UserPayload) {
-        if (data.userRole) await this.selectCustomDropdown(this.roleSelect, data.userRole);
-        if (data.employeeSearchText) await this.selectExistingEmployee(data.employeeSearchText);
-        if (data.rawEmployee !== undefined) await this.enterText(this.empInput, data.rawEmployee);
-        if (data.status) await this.selectCustomDropdown(this.statusSelect, data.status);
-        if (data.username !== undefined) await this.enterText(this.usernameInput, data.username);
-        if (data.password !== undefined) await this.enterText(this.passwordInput, data.password);
-        if (data.confirmPassword !== undefined) await this.enterText(this.confirmInput, data.confirmPassword);
-    }
-
-    async verifyUserInList(username: string, role: string, status: string) {
-        await WaitUtils.waitForHidden(this.findLocator(this.loader));
-        await this.enterText(this.searchUserInput, username);
-        await this.clickOnElement(this.searchBtn);
-        await WaitUtils.waitForHidden(this.findLocator(this.loader));
-
-        const row = this.findLocator(`.oxd-table-body .oxd-table-card:has-text("${username}")`);
-        await AssertUtils.visible(row);
-        await AssertUtils.containsText(row, role);
-        await AssertUtils.containsText(row, status);
-    }
-
-    async sortByUsername(order: 'Ascending' | 'Descending') {
-        await this.clickOnElement(this.sortBtn);
-        await WaitUtils.waitForDropdownVisible(this.findLocator(this.sortDropdown));
-        await this.clickOnElement(`${this.sortDropdown} span:has-text("${order}")`);
-        await WaitUtils.waitForHidden(this.findLocator(this.loader));
-        //await this.page.waitForTimeout(10000);
-        return this.getAllCellTexts(this.tableUserCells);
-        /* const sortedUsernames = await this.getAllCellTexts(this.tableUserCells);
-    console.log(`Sorted (${order}):`, sortedUsernames);
-    return sortedUsernames;*/
-    }
-
-    async deleteUser(username: string) {
-        await this.clickOnElement(`.oxd-table-body .oxd-table-card:has-text("${username}") button:has(.bi-trash)`);
-        await this.clickOnElement('.oxd-dialog-container-default button:has-text("Yes, Delete")');
-        await AssertUtils.visible(this.findLocator(this.toastSuccess));
-    }
+  }
 }

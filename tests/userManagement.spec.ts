@@ -1,102 +1,57 @@
 import { test } from '../fixtures/baseFixtures';
-import { AdminUserPage } from '../pages/AdminUserPage';
-import { AssertUtils } from '../utils/AssertUtils';
 
 test.describe('OrangeHRM Admin User Management', () => {
-  test.beforeEach(async ({ loginPage, adminUserPage }) => {
-    const data = loginPage.getUserData();
-    await loginPage.open();
-    await loginPage.login(data.credentials.username, data.credentials.password);
-    await adminUserPage.navigate();
-  });
-
   test('TC01 [Negative] - Mandatory fields validation', async ({ adminUserPage }) => {
-    const data = adminUserPage.getUserData();
-    await adminUserPage.openAddForm();
-    await adminUserPage.submit();
-    await AssertUtils.count(adminUserPage.findLocator(adminUserPage.errorLabels), data.mandatoryFieldLabels.length);
-
-    for (const label of data.mandatoryFieldLabels) {
-      const expectedMsg =
-        label === 'Confirm Password'
-          ? data.validationMessages.confirmPasswordRequired
-          : data.validationMessages.required;
-
-      await AssertUtils.exactText(adminUserPage.fieldError(label), expectedMsg);
-    }
+    await adminUserPage.validateMandatoryFields();
   });
 
   test('TC02 [Negative] - Invalid inputs, password rules & duplicate username', async ({ adminUserPage }) => {
-    const data = adminUserPage.getUserData();
-    const existingUser = await adminUserPage.getExistingUsername();
-    await adminUserPage.openAddForm();
-
-    const scenarios = [
-      {
-        payload: {
-          rawEmployee: adminUserPage.randomStringGenerator('invalid'),
-          username: AdminUserPage.shortString(3),
-          password: AdminUserPage.shortString(5),
-          confirmPassword: AdminUserPage.dynamicPassword(),
-        },
-        checks: [
-          { label: 'Employee Name', msg: data.validationMessages.invalidEmployee },
-          { label: 'Username', msg: data.validationMessages.minUsername },
-          { label: 'Password', msg: data.validationMessages.minPassword },
-          { label: 'Confirm Password', msg: data.validationMessages.passwordMismatch },
-        ],
-      },
-      {
-        payload: { password: AdminUserPage.passwordNoLowercase(8) },
-        checks: [{ label: 'Password', msg: data.validationMessages.missingLowercasePassword }],
-      },
-      {
-        payload: { password: AdminUserPage.passwordNoNumber(8) },
-        checks: [{ label: 'Password', msg: data.validationMessages.missingNumberPassword }],
-      },
-      {
-        payload: { username: existingUser },
-        checks: [{ label: 'Username', msg: data.validationMessages.duplicateUsername }],
-      },
-    ];
-
-    for (const s of scenarios) {
-      await adminUserPage.fillForm(s.payload);
-      await adminUserPage.submit();
-      for (const c of s.checks) {
-        await AssertUtils.exactText(adminUserPage.fieldError(c.label), c.msg);
-      }
-    }
+    await adminUserPage.validateInvalidInputs();
   });
 
-  test('TC03 [Positive] - Add user, verify in list & cleanup', async ({ adminUserPage }) => {
-    const data = adminUserPage.getUserData();
-    const existingEmployeeName = await adminUserPage.getExistingEmployeeFirstName();
-    const role = AdminUserPage.pickRandom(data.roles);
-    const status = AdminUserPage.pickRandom(data.statuses);
-    const username = adminUserPage.randomStringGenerator('qa');
-    const password = AdminUserPage.dynamicPassword();
-
-    await adminUserPage.openAddForm();
-    await adminUserPage.fillForm({
-      userRole: role,
-      employeeSearchText: existingEmployeeName,
-      status,
-      username,
-      password,
-      confirmPassword: password,
+  test('TC03 [Positive] - Add User', async ({ adminUserPage }) => {
+    await adminUserPage.withTempUser(async (user) => {
+      await adminUserPage.verifyUserInList(user.username, user.role, user.status);
     });
-    await adminUserPage.submit();
-    await AssertUtils.visible(adminUserPage.findLocator(adminUserPage.toastSuccess));
-
-    await adminUserPage.verifyUserInList(username, role, status);
-    await adminUserPage.deleteUser(username);
   });
 
-  test('TC04 [Positive] - Sort Username Ascending & Descending', async ({ adminUserPage }) => {
-    for (const order of ['Ascending', 'Descending'] as const) {
-      const usernames = await adminUserPage.sortByUsername(order);
-      AssertUtils.verifySorted(usernames, order);
+  test('TC04 [Positive] - Search User', async ({ adminUserPage }) => {
+    await adminUserPage.withTempUser(async (user) => {
+      await adminUserPage.searchUser(user.username);
+      await adminUserPage.verifyUserInList(user.username, user.role, user.status);
+    });
+  });
+
+  test('TC05 [Positive] - Edit User', async ({ adminUserPage }) => {
+    const createdUser = await adminUserPage.addUser();
+    let updatedUser = createdUser;
+    try {
+      updatedUser = await adminUserPage.editUser(createdUser);
+      await adminUserPage.verifyUserInList(updatedUser.username, updatedUser.role, updatedUser.status);
+    } finally {
+      await adminUserPage.runWhen(!adminUserPage.page.isClosed(), () =>
+        adminUserPage.deleteUser(updatedUser.username, true)
+      );
     }
+  });
+
+  test('TC06 [Positive] - Delete User', async ({ adminUserPage }) => {
+    const createdUser = await adminUserPage.addUser();
+    await adminUserPage.deleteUser(createdUser.username, true);
+    await adminUserPage.verifyUserNotInList(createdUser.username);
+  });
+
+  test('TC07 [Positive] - Sort Username Ascending & Descending', async ({ adminUserPage }) => {
+    await adminUserPage.verifyUsernameSorting();
+  });
+
+  test('TC08 [Negative] - Search, Edit & Delete negative scenarios on newly created user', async ({ adminUserPage }) => {
+    await adminUserPage.withTempUser(async (user) => {
+      await adminUserPage.verifyUserNotInList(`ghost_${adminUserPage.random}`);
+      await adminUserPage.validateDuplicateEditAndMismatch(user);
+      await adminUserPage.verifyUserInList(user.username, user.role, user.status);
+      await adminUserPage.deleteUser(user.username, false);
+      await adminUserPage.verifyUserInList(user.username, user.role, user.status);
+    });
   });
 });

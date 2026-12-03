@@ -1,25 +1,25 @@
 {
-    "credentials": {
-        "username": "Admin",
-        "password": "admin123"
-    },
-    "roles": [
-        "Admin",
-        "ESS"
-    ],
-    "statuses": [
-        "Enabled",
-        "Disabled"
-    ],
-    "mandatoryFieldLabels": [
-        "User Role",
-        "Employee Name",
-        "Status",
-        "Username",
-        "Password",
-        "Confirm Password"
-    ],
-      "validationMessages": {
+  "credentials": {
+    "username": "Admin",
+    "password": "admin123"
+  },
+  "roles": {
+    "admin": "Admin",
+    "ess": "ESS"
+  },
+  "statuses": {
+    "enabled": "Enabled",
+    "disabled": "Disabled"
+  },
+  "mandatoryFieldLabels": [
+    "User Role",
+    "Employee Name",
+    "Status",
+    "Username",
+    "Password",
+    "Confirm Password"
+  ],
+  "validationMessages": {
     "required": "Required",
     "confirmPasswordRequired": "Passwords do not match",
     "minUsername": "Should be at least 5 characters",
@@ -30,5 +30,4 @@
     "missingNumberPassword": "Your password must contain minimum 1 number",
     "passwordMismatch": "Passwords do not match"
   }
-
 }
