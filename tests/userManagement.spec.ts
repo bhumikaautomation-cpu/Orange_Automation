@@ -1,102 +1,126 @@
 import { test } from '../fixtures/baseFixtures';
-import { AdminUserPage } from '../pages/AdminUserPage';
-import { AssertUtils } from '../utils/AssertUtils';
 
-test.describe('OrangeHRM Admin User Management', () => {
-  test.beforeEach(async ({ loginPage, adminUserPage }) => {
-    const data = loginPage.getUserData();
-    await loginPage.open();
-    await loginPage.login(data.credentials.username, data.credentials.password);
-    await adminUserPage.navigate();
+test.describe('OrangeHRM User Management Suite', () => {
+  test('TC01 - Validate all mandatory field errors on Add User form', async ({ adminUsersPage }) => {
+    await adminUsersPage.verifyAllMandatoryFieldErrors();
   });
 
-  test('TC01 [Negative] - Mandatory fields validation', async ({ adminUserPage }) => {
-    const data = adminUserPage.getUserData();
-    await adminUserPage.openAddForm();
-    await adminUserPage.submit();
-    await AssertUtils.count(adminUserPage.findLocator(adminUserPage.errorLabels), data.mandatoryFieldLabels.length);
+  test('TC02 - Validate invalid Employee Name error', async ({ adminUsersPage }) => {
+    const { messages } = adminUsersPage.getTestData();
+    const badEmployee = `invalid_${adminUsersPage.generateRandomText()}`;
+    await adminUsersPage.clickAddButton();
+    await adminUsersPage.enterEmployeeNameText(badEmployee);
+    await adminUsersPage.clickSaveButton();
+    await adminUsersPage.verifyFieldValidationError('Employee Name', messages.invalidEmployee);
+  });
 
-    for (const label of data.mandatoryFieldLabels) {
-      const expectedMsg =
-        label === 'Confirm Password'
-          ? data.validationMessages.confirmPasswordRequired
-          : data.validationMessages.required;
+  test('TC03 - Validate short Username length error', async ({ adminUsersPage }) => {
+    const { messages } = adminUsersPage.getTestData();
+    await adminUsersPage.clickAddButton();
+    await adminUsersPage.enterUsername('usr');
+    await adminUsersPage.clickSaveButton();
+    await adminUsersPage.verifyFieldValidationError('Username', messages.shortUsername);
+  });
 
-      await AssertUtils.exactText(adminUserPage.fieldError(label), expectedMsg);
+  test('TC04 - Validate duplicate Username error on Add User form', async ({ adminUsersPage, newUser }) => {
+    await adminUsersPage.clickAddButton();
+    await adminUsersPage.verifyDuplicateUsernameError(newUser);
+  });
+
+  test('TC05 - Validate short Password length error', async ({ adminUsersPage }) => {
+    const { messages } = adminUsersPage.getTestData();
+    await adminUsersPage.clickAddButton();
+    await adminUsersPage.enterPassword('Pass1');
+    await adminUsersPage.clickSaveButton();
+    await adminUsersPage.verifyFieldValidationError('Password', messages.shortPassword);
+  });
+
+  test('TC06 - Validate Password missing lowercase letter error', async ({ adminUsersPage }) => {
+    const { messages } = adminUsersPage.getTestData();
+    const upperPassword = `PASS@${adminUsersPage.generateRandomText().toUpperCase()}`;
+    await adminUsersPage.clickAddButton();
+    await adminUsersPage.enterPassword(upperPassword);
+    await adminUsersPage.clickSaveButton();
+    await adminUsersPage.verifyFieldValidationError('Password', messages.missingLowercase);
+  });
+
+  test('TC07 - Validate Password missing number error', async ({ adminUsersPage }) => {
+    const { messages } = adminUsersPage.getTestData();
+    await adminUsersPage.clickAddButton();
+    await adminUsersPage.enterPassword('Pass@abcdef');
+    await adminUsersPage.clickSaveButton();
+    await adminUsersPage.verifyFieldValidationError('Password', messages.missingNumber);
+  });
+
+  test('TC08 - Validate Confirm Password mismatch error on Add User form', async ({ adminUsersPage }) => {
+    await adminUsersPage.clickAddButton();
+    await adminUsersPage.verifyPasswordMismatchError();
+  });
+
+  test('TC09 - Add new user and verify user appears in list', async ({ adminUsersPage, newUser }) => {
+    const { roles, statuses } = adminUsersPage.getTestData();
+    await adminUsersPage.verifyUserExistsInTable(newUser, roles.ess, statuses.enabled);
+  });
+
+  test('TC10 - Search newly created user by username', async ({ adminUsersPage, newUser }) => {
+    const { roles, statuses } = adminUsersPage.getTestData();
+    await adminUsersPage.verifyUserExistsInTable(newUser, roles.ess, statuses.enabled);
+  });
+
+  test('TC11 - Search non-existent username shows No Records Found', async ({ adminUsersPage }) => {
+    const ghostUsername = adminUsersPage.createDynamicUsername();
+    await adminUsersPage.verifyUserNotInTable(ghostUsername);
+  });
+
+  test('TC12 - Edit newly created user role, status and username', async ({ adminUsersPage }) => {
+    const { roles, statuses } = adminUsersPage.getTestData();
+    const oldUsername = await adminUsersPage.createNewUser();
+    let activeUsername = oldUsername;
+    try {
+      const updatedUsername = await adminUsersPage.editUserDetails(oldUsername);
+      activeUsername = updatedUsername;
+      await adminUsersPage.verifyUserExistsInTable(updatedUsername, roles.admin, statuses.disabled);
+    } finally {
+      await adminUsersPage.confirmDeleteUser(activeUsername);
     }
   });
 
-  test('TC02 [Negative] - Invalid inputs, password rules & duplicate username', async ({ adminUserPage }) => {
-    const data = adminUserPage.getUserData();
-    const existingUser = await adminUserPage.getExistingUsername();
-    await adminUserPage.openAddForm();
-
-    const scenarios = [
-      {
-        payload: {
-          rawEmployee: adminUserPage.randomStringGenerator('invalid'),
-          username: AdminUserPage.shortString(3),
-          password: AdminUserPage.shortString(5),
-          confirmPassword: AdminUserPage.dynamicPassword(),
-        },
-        checks: [
-          { label: 'Employee Name', msg: data.validationMessages.invalidEmployee },
-          { label: 'Username', msg: data.validationMessages.minUsername },
-          { label: 'Password', msg: data.validationMessages.minPassword },
-          { label: 'Confirm Password', msg: data.validationMessages.passwordMismatch },
-        ],
-      },
-      {
-        payload: { password: AdminUserPage.passwordNoLowercase(8) },
-        checks: [{ label: 'Password', msg: data.validationMessages.missingLowercasePassword }],
-      },
-      {
-        payload: { password: AdminUserPage.passwordNoNumber(8) },
-        checks: [{ label: 'Password', msg: data.validationMessages.missingNumberPassword }],
-      },
-      {
-        payload: { username: existingUser },
-        checks: [{ label: 'Username', msg: data.validationMessages.duplicateUsername }],
-      },
-    ];
-
-    for (const s of scenarios) {
-      await adminUserPage.fillForm(s.payload);
-      await adminUserPage.submit();
-      for (const c of s.checks) {
-        await AssertUtils.exactText(adminUserPage.fieldError(c.label), c.msg);
-      }
-    }
+  test('TC13 - Validate duplicate username error on Edit User form', async ({ adminUsersPage, newUser }) => {
+    const { credentials } = adminUsersPage.getTestData();
+    await adminUsersPage.openEditForm(newUser);
+    await adminUsersPage.verifyDuplicateUsernameError(credentials.username);
   });
 
-  test('TC03 [Positive] - Add user, verify in list & cleanup', async ({ adminUserPage }) => {
-    const data = adminUserPage.getUserData();
-    const existingEmployeeName = await adminUserPage.getExistingEmployeeFirstName();
-    const role = AdminUserPage.pickRandom(data.roles);
-    const status = AdminUserPage.pickRandom(data.statuses);
-    const username = adminUserPage.randomStringGenerator('qa');
-    const password = AdminUserPage.dynamicPassword();
-
-    await adminUserPage.openAddForm();
-    await adminUserPage.fillForm({
-      userRole: role,
-      employeeSearchText: existingEmployeeName,
-      status,
-      username,
-      password,
-      confirmPassword: password,
-    });
-    await adminUserPage.submit();
-    await AssertUtils.visible(adminUserPage.findLocator(adminUserPage.toastSuccess));
-
-    await adminUserPage.verifyUserInList(username, role, status);
-    await adminUserPage.deleteUser(username);
+  test('TC14 - Validate Confirm Password mismatch error on Edit User form', async ({ adminUsersPage, newUser }) => {
+    await adminUsersPage.openEditForm(newUser);
+    await adminUsersPage.toggleChangePassword();
+    await adminUsersPage.verifyPasswordMismatchError();
   });
 
-  test('TC04 [Positive] - Sort Username Ascending & Descending', async ({ adminUserPage }) => {
-    for (const order of ['Ascending', 'Descending'] as const) {
-      const usernames = await adminUserPage.sortByUsername(order);
-      AssertUtils.verifySorted(usernames, order);
+  test('TC15 - Delete newly created user and verify removed from list', async ({ adminUsersPage }) => {
+    const username = await adminUsersPage.createNewUser();
+    await adminUsersPage.confirmDeleteUser(username);
+    await adminUsersPage.verifyUserNotInTable(username);
+  });
+
+  test('TC16 - Cancel delete keeps newly created user in list', async ({ adminUsersPage, newUser }) => {
+    const { roles, statuses } = adminUsersPage.getTestData();
+    await adminUsersPage.cancelDeleteUser(newUser);
+    await adminUsersPage.verifyUserExistsInTable(newUser, roles.ess, statuses.enabled);
+  });
+
+  test('TC17 - Sort usernames in Ascending & Descending order', async ({ adminUsersPage }) => {
+    const firstUser = await adminUsersPage.createNewUser(
+      adminUsersPage.createDynamicUsername('btest@123_')
+    );
+    const secondUser = await adminUsersPage.createNewUser(
+      adminUsersPage.createDynamicUsername('btest@aaa_')
+    );
+    try {
+      await adminUsersPage.verifyUsernameSorting(firstUser, secondUser);
+    } finally {
+      await adminUsersPage.confirmDeleteUser(firstUser);
+      await adminUsersPage.confirmDeleteUser(secondUser);
     }
   });
 });

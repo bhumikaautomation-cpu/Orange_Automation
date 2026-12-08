@@ -1,179 +1,319 @@
 import { Page, Locator } from '@playwright/test';
-import { PlaywrightActions } from '../utils/Actions';
-import { AssertUtils } from '../utils/AssertUtils';
-import { WaitUtils } from '../utils/waitUtils';
+import { Actions } from '../utils/Actions';
+import { DashboardPage } from './DashboardPage';
+import { AssertUtils, SortOrder } from '../utils/AssertUtils';
 
-export interface UserPayload {
-    userRole?: string;
-    employeeSearchText?: string;
-    rawEmployee?: string;
-    status?: string;
-    username?: string;
-    password?: string;
-    confirmPassword?: string;
-}
+type ButtonName = 'Search' | 'Add' | 'Save' | 'Cancel' | 'Yes, Delete' | 'No, Cancel';
 
-export class AdminUserPage extends PlaywrightActions {
-    loader = '.oxd-loading-spinner';
-    adminLink = 'a[href*="viewAdminModule"]';
-    addBtn = 'button:has-text("Add")';
-    searchUserInput = '.oxd-input-group:has(label:has-text("Username")) input';
-    searchBtn = 'button[type="submit"]:has-text("Search")';
-    tableBody = '.oxd-table-body';
-    tableUserCells = '.oxd-table-body .oxd-table-card .oxd-table-cell:nth-child(2)';
-    tableEmployeeCells = '.oxd-table-body .oxd-table-card .oxd-table-cell:nth-child(4)';
-    sortBtn = '.oxd-table-header-cell:has-text("Username") .oxd-table-header-sort';
-    sortDropdown = '.oxd-table-header-sort-dropdown.--active';
-    toastSuccess = '.oxd-toast--success';
+export class AdminUsersPage extends Actions {
+  dashboard = new DashboardPage(this.page);
+  loadingSpinner = this.page.locator('.oxd-loading-spinner');
+  loggedInEmployeeName = this.page.locator('.oxd-userdropdown-name');
 
-    roleSelect = '.oxd-input-group:has(label:has-text("User Role")) .oxd-select-text';
-    empInput = '.oxd-input-group:has(label:has-text("Employee Name")) input';
-    empSearching = '.oxd-autocomplete-option:has-text("Searching")';
-    empDropdown = '.oxd-autocomplete-dropdown';
-    empOptions = '.oxd-autocomplete-dropdown .oxd-autocomplete-option';
-    statusSelect = '.oxd-input-group:has(label:has-text("Status")) .oxd-select-text';
-    usernameInput = '.oxd-input-group:has(label:has-text("Username")) input';
-    passwordInput = '.oxd-input-group:has(label:text-is("Password")) input';
-    confirmInput = '.oxd-input-group:has(label:has-text("Confirm Password")) input';
-    saveBtn = 'button[type="submit"]:has-text("Save")';
-    errorLabels = '.oxd-input-field-error-message';
+  formFieldGroup = (label: string) =>
+    this.page.locator('.oxd-input-group').filter({
+      has: this.page.locator('label').getByText(label, { exact: true }),
+    });
+  inputByLabel = (label: string) => this.formFieldGroup(label).locator('input');
+  dropdownByLabel = (label: string) => this.formFieldGroup(label).locator('.oxd-select-text');
+  errorMessageByLabel = (label: string) =>
+    this.formFieldGroup(label).locator('.oxd-input-field-error-message');
+  buttonByName = (name: ButtonName) => this.page.getByRole('button', { name });
 
-    constructor(page: Page) {
-        super(page);
-    }
+  searchUsernameInput = this.inputByLabel('Username');
 
-    static randomm(chars: string, length: number) {
-  let result = '';
+  usersTable = this.page.locator('.oxd-table');
+  tableHeaders = this.usersTable.locator('[role="columnheader"]');
+  tableRows = this.usersTable.locator('.oxd-table-body .oxd-table-card');
+  rowCells = (row: Locator) => row.locator('[role="cell"]');
+  noRecordsMessage = this.page.locator('span').getByText('No Records Found', { exact: true });
 
-  for (let i = 0; i < length; i++) {
-    const randomIndex = Math.floor(Math.random() * chars.length);
-    result = result + chars[randomIndex];
+  usernameColumnHeader = this.usersTable.locator('.oxd-table-header-cell', { hasText: 'Username' });
+  usernameSortIcon = this.usernameColumnHeader.locator('.oxd-table-header-sort-icon');
+  sortDropdownMenu = this.usersTable.locator('.oxd-table-header-sort-dropdown.--active');
+  sortOrderOption = (order: SortOrder) => this.sortDropdownMenu.getByText(order, { exact: true });
+
+  userRowByUsername = (username: string) =>
+    this.tableRows.filter({
+      has: this.page.locator('[role="cell"]').getByText(username, { exact: true }),
+    });
+  editUserIcon = (username: string) => this.userRowByUsername(username).locator('.bi-pencil-fill');
+  deleteUserIcon = (username: string) => this.userRowByUsername(username).locator('.bi-trash');
+
+  userRoleDropdownOption = (role: string) =>
+    this.page.getByRole('option', { name: role, exact: true });
+  userStatusDropdownOption = (status: string) =>
+    this.page.getByRole('option', { name: status, exact: true });
+  employeeDropdownOption = (firstName: string, lastName: string) =>
+    this.page
+      .getByRole('option')
+      .filter({ hasText: firstName })
+      .filter({ hasText: lastName });
+
+  employeeNameInput = this.inputByLabel('Employee Name');
+  usernameInput = this.inputByLabel('Username');
+  passwordInput = this.inputByLabel('Password');
+  confirmPasswordInput = this.inputByLabel('Confirm Password');
+  changePasswordCheckbox = this.page.locator('.oxd-checkbox-input');
+
+  constructor(page: Page) {
+    super(page);
   }
 
-  return result;
-}
+  async waitForTableReady() {
+    await this.waitUtils.waitUntilHidden(this.loadingSpinner);
+    await this.waitUtils.waitUntilVisible(this.usersTable);
+  }
 
+  async openUsersPage() {
+    if (!this.page.url().includes('/admin/viewSystemUsers')) {
+      await this.dashboard.openAdminModule();
+      await this.waitForTableReady();
+    }
+  }
 
-    static pickRandom<T>(items: T[]): T {
-        return items[Math.floor(Math.random() * items.length)];
+  async clickAddButton() {
+    await this.clickElement(this.buttonByName('Add'));
+    await this.waitUtils.waitUntilHidden(this.loadingSpinner);
+  }
+
+  async enterSearchUsername(username: string) {
+    await this.enterText(this.searchUsernameInput, username);
+  }
+
+  async clickSearchButton() {
+    await this.clickElement(this.buttonByName('Search'));
+    await this.waitForTableReady();
+  }
+
+  async selectUserRole(role: string) {
+    await this.clickElement(this.dropdownByLabel('User Role'));
+    await this.clickElement(this.userRoleDropdownOption(role));
+  }
+
+  async getDynamicEmployeeName() {
+    await this.waitUtils.waitUntilVisible(this.loggedInEmployeeName);
+    return (await this.loggedInEmployeeName.innerText()).trim();
+  }
+
+  async selectEmployeeName(employeeName: string) {
+    const nameParts = employeeName.trim().split(/\s+/);
+    const firstName = nameParts[0];
+    const lastName = nameParts[nameParts.length - 1];
+
+    await this.enterText(this.employeeNameInput, firstName);
+    const matchingOption = this.employeeDropdownOption(firstName, lastName);
+    await this.waitUtils.waitUntilVisible(matchingOption);
+    const selectedFullName = (await matchingOption.innerText()).trim();
+    await this.clickElement(matchingOption);
+    await this.waitUtils.waitForInputValue(this.employeeNameInput, selectedFullName);
+  }
+
+  async enterEmployeeNameText(text: string) {
+    await this.enterText(this.employeeNameInput, text);
+  }
+
+  async selectUserStatus(status: string) {
+    await this.clickElement(this.dropdownByLabel('Status'));
+    await this.clickElement(this.userStatusDropdownOption(status));
+  }
+
+  async enterUsername(username: string) {
+    await this.enterText(this.usernameInput, username);
+  }
+
+  async enterPassword(password: string) {
+    await this.enterText(this.passwordInput, password);
+  }
+
+  async enterConfirmPassword(confirmPassword: string) {
+    await this.enterText(this.confirmPasswordInput, confirmPassword);
+  }
+
+  async toggleChangePassword() {
+    await this.clickElement(this.changePasswordCheckbox);
+  }
+  async clickSaveButton() {
+    await this.clickElement(this.buttonByName('Save'));
+  }
+
+  async saveAndReturnToList() {
+    await this.clickSaveButton();
+    await this.waitForTableReady();
+  }
+
+  async clickCancelButton() {
+    await this.clickElement(this.buttonByName('Cancel'));
+    await this.waitForTableReady();
+  }
+
+  async clickEditIcon(username: string) {
+    await this.clickElement(this.editUserIcon(username));
+    await this.waitUtils.waitUntilHidden(this.loadingSpinner);
+  }
+
+  async clickDeleteIcon(username: string) {
+    await this.clickElement(this.deleteUserIcon(username));
+  }
+
+  async clickConfirmDelete() {
+    await this.clickElement(this.buttonByName('Yes, Delete'));
+    await this.waitForTableReady();
+  }
+
+  async clickCancelDelete() {
+    await this.clickElement(this.buttonByName('No, Cancel'));
+  }
+
+  async clickSortIcon() {
+    await this.clickElement(this.usernameSortIcon);
+  }
+
+  async selectSortOrder(order: SortOrder) {
+    await this.clickElement(this.sortOrderOption(order));
+    await this.waitUtils.waitUntilHidden(this.loadingSpinner);
+  }
+
+  createDynamicUsername(prefix = 'btest@') {
+    return `${prefix}${this.generateRandomText()}`;
+  }
+
+  createDynamicPassword() {
+    return `Pass@${this.generateRandomText()}`;
+  }
+
+  async createNewUser(username = this.createDynamicUsername()) {
+    const { roles, statuses } = this.getTestData();
+    const password = this.createDynamicPassword();
+    const employeeName = await this.getDynamicEmployeeName();
+
+    await this.clickAddButton();
+    await this.selectUserRole(roles.ess);
+    await this.selectEmployeeName(employeeName);
+    await this.selectUserStatus(statuses.enabled);
+    await this.enterUsername(username);
+    await this.enterPassword(password);
+    await this.enterConfirmPassword(password);
+    await this.saveAndReturnToList();
+
+    return username;
+  }
+
+  async searchByUsername(username: string) {
+    await this.openUsersPage();
+    await this.enterSearchUsername(username);
+    await this.clickSearchButton();
+  }
+
+  async openEditForm(username: string) {
+    await this.searchByUsername(username);
+    await this.clickEditIcon(username);
+    await this.waitUtils.waitForInputValue(this.usernameInput, username);
+  }
+
+  async editUserDetails(oldUsername: string) {
+    const { roles, statuses } = this.getTestData();
+    const newUsername = this.createDynamicUsername();
+
+    await this.openEditForm(oldUsername);
+    await this.selectUserRole(roles.admin);
+    await this.selectUserStatus(statuses.disabled);
+    await this.enterUsername(newUsername);
+    await this.saveAndReturnToList();
+
+    return newUsername;
+  }
+
+  async confirmDeleteUser(username: string) {
+    await this.searchByUsername(username);
+    await this.clickDeleteIcon(username);
+    await this.clickConfirmDelete();
+  }
+
+  async cancelDeleteUser(username: string) {
+    await this.searchByUsername(username);
+    await this.clickDeleteIcon(username);
+    await this.clickCancelDelete();
+  }
+
+  async verifyFieldValidationError(fieldLabel: string, expectedMessage: string) {
+    const errorElement = this.errorMessageByLabel(fieldLabel);
+    await AssertUtils.verifyContainsText(errorElement, expectedMessage);
+  }
+
+  async verifyDuplicateUsernameError(existingUsername: string) {
+    const { messages } = this.getTestData();
+    await this.enterUsername(existingUsername);
+    await this.clickSaveButton();
+    await this.verifyFieldValidationError('Username', messages.duplicateUsername);
+    await this.clickCancelButton();
+  }
+
+  async verifyPasswordMismatchError() {
+    const { messages } = this.getTestData();
+    await this.enterPassword(this.createDynamicPassword());
+    await this.enterConfirmPassword(this.createDynamicPassword());
+    await this.clickSaveButton();
+    await this.verifyFieldValidationError('Confirm Password', messages.passwordMismatch);
+    await this.clickCancelButton();
+  }
+
+  async verifyAllMandatoryFieldErrors() {
+    const { requiredFields, messages } = this.getTestData();
+    await this.clickAddButton();
+    await this.clickSaveButton();
+
+    for (const field of requiredFields) {
+      await this.verifyFieldValidationError(field, messages.required);
+    }
+    await this.verifyFieldValidationError('Confirm Password', messages.passwordMismatch);
+    await this.clickCancelButton();
+  }
+
+  async verifyUserExistsInTable(username: string, role: string, status: string) {
+    await this.searchByUsername(username);
+    const row = this.userRowByUsername(username);
+    await AssertUtils.verifyVisible(row);
+    await AssertUtils.verifyContainsText(row, role);
+    await AssertUtils.verifyContainsText(row, status);
+  }
+
+  async verifyUserNotInTable(username: string) {
+    await this.searchByUsername(username);
+    await AssertUtils.verifyVisible(this.noRecordsMessage);
+  }
+
+  async getAllTableUsernames() {
+    await this.waitForTableReady();
+    const headers = await this.tableHeaders.allInnerTexts();
+    const usernameIndex = headers.findIndex((text) => text.trim().startsWith('Username'));
+    if (usernameIndex === -1) {
+      throw new Error('Column "Username" not found in table headers');
     }
 
-    static dynamicPassword() {
-        return (
-            this.randomm('ABCDEFGHIJKLMNOPQRSTUVWXYZ', 2) +
-            this.randomm('abcdefghijklmnopqrstuvwxyz', 4) +
-            this.randomm('0123456789', 2) +
-            '@'
-        );
+    const rows = await this.tableRows.all();
+    const usernames: string[] = [];
+    for (const row of rows) {
+      const cells = await this.rowCells(row).allInnerTexts();
+      const value = cells[usernameIndex]?.trim();
+      if (value) usernames.push(value);
     }
+    return usernames;
+  }
 
-    static shortString(len = 4) {
-        return this.randomm('abcdefghijklmnopqrstuvwxyz0123456789', len);
-    }
+  async verifyUsernameSorting(firstUser: string, secondUser: string) {
+    const defaultList = await this.getAllTableUsernames();
+    AssertUtils.verifyListContains(defaultList, firstUser);
+    AssertUtils.verifyListContains(defaultList, secondUser);
 
-    static passwordNoLowercase(len = 8) {
-        return this.randomm('ABCDEFGHIJKLMNOPQRSTUVWXYZ', len - 2) + this.randomm('0123456789', 2);
-    }
+    const isAscending = defaultList.indexOf(firstUser) < defaultList.indexOf(secondUser);
+    const nextOrder: SortOrder = isAscending ? 'Descending' : 'Ascending';
 
-    static passwordNoNumber(len = 8) {
-        return this.randomm('ABCDEFGHIJKLMNOPQRSTUVWXYZ', 2) + this.randomm('abcdefghijklmnopqrstuvwxyz', len - 2);
-    }
+    await this.clickSortIcon();
+    await this.selectSortOrder(nextOrder);
 
-    async selectCustomDropdown(trigger: string, optionText: string) {
-        await this.clickOnElement(trigger);
-        const option = this.page.getByRole('option', { name: optionText, exact: true });
-        await WaitUtils.waitForDropdownVisible(option);
-        await option.click();
-    }
-
-    async selectExistingEmployee(searchText: string) {
-        await this.enterText(this.empInput, searchText);
-        await WaitUtils.waitForHidden(this.findLocator(this.empSearching));
-        await WaitUtils.waitForDropdownVisible(this.findLocator(this.empDropdown));
-
-        const validOptions: Locator[] = [];
-        for (const opt of await this.findLocator(this.empOptions).all()) {
-            const txt = (await opt.innerText()).trim();
-            if (txt && txt !== 'No Records Found' && !txt.includes('Searching')) validOptions.push(opt);
-        }
-        await AdminUserPage.pickRandom(validOptions).click();
-    }
-
-    async getAllCellTexts(selector: string) {
-        await WaitUtils.waitForHidden(this.findLocator(this.loader));
-        const list: string[] = [];
-        for (const cell of await this.findLocator(selector).all()) {
-            const val = (await cell.innerText()).trim();
-            if (val) list.push(val);
-        }
-        return list;
-    }
-
-    async navigate() {
-        await this.clickOnElement(this.adminLink);
-        await WaitUtils.waitForHidden(this.findLocator(this.loader));
-        await WaitUtils.waitForVisible(this.findLocator(this.tableBody));
-    }
-
-    async getExistingUsername() {
-        return AdminUserPage.pickRandom(await this.getAllCellTexts(this.tableUserCells));
-    }
-
-    async getExistingEmployeeFirstName() {
-        const emp = AdminUserPage.pickRandom(await this.getAllCellTexts(this.tableEmployeeCells));
-        return emp.split(' ')[0];
-    }
-
-    async openAddForm() {
-        await this.clickOnElement(this.addBtn);
-        await AssertUtils.visible(this.findLocator(this.saveBtn));
-    }
-
-    async submit() {
-        await this.clickOnElement(this.saveBtn);
-    }
-
-    fieldError(label: string) {
-        return this.findLocator(`.oxd-input-group:has(label:text-is("${label}")) .oxd-input-field-error-message`);
-    }
-
-    async fillForm(data: UserPayload) {
-        if (data.userRole) await this.selectCustomDropdown(this.roleSelect, data.userRole);
-        if (data.employeeSearchText) await this.selectExistingEmployee(data.employeeSearchText);
-        if (data.rawEmployee !== undefined) await this.enterText(this.empInput, data.rawEmployee);
-        if (data.status) await this.selectCustomDropdown(this.statusSelect, data.status);
-        if (data.username !== undefined) await this.enterText(this.usernameInput, data.username);
-        if (data.password !== undefined) await this.enterText(this.passwordInput, data.password);
-        if (data.confirmPassword !== undefined) await this.enterText(this.confirmInput, data.confirmPassword);
-    }
-
-    async verifyUserInList(username: string, role: string, status: string) {
-        await WaitUtils.waitForHidden(this.findLocator(this.loader));
-        await this.enterText(this.searchUserInput, username);
-        await this.clickOnElement(this.searchBtn);
-        await WaitUtils.waitForHidden(this.findLocator(this.loader));
-
-        const row = this.findLocator(`.oxd-table-body .oxd-table-card:has-text("${username}")`);
-        await AssertUtils.visible(row);
-        await AssertUtils.containsText(row, role);
-        await AssertUtils.containsText(row, status);
-    }
-
-    async sortByUsername(order: 'Ascending' | 'Descending') {
-        await this.clickOnElement(this.sortBtn);
-        await WaitUtils.waitForDropdownVisible(this.findLocator(this.sortDropdown));
-        await this.clickOnElement(`${this.sortDropdown} span:has-text("${order}")`);
-        await WaitUtils.waitForHidden(this.findLocator(this.loader));
-        //await this.page.waitForTimeout(10000);
-        return this.getAllCellTexts(this.tableUserCells);
-        /* const sortedUsernames = await this.getAllCellTexts(this.tableUserCells);
-    console.log(`Sorted (${order}):`, sortedUsernames);
-    return sortedUsernames;*/
-    }
-
-    async deleteUser(username: string) {
-        await this.clickOnElement(`.oxd-table-body .oxd-table-card:has-text("${username}") button:has(.bi-trash)`);
-        await this.clickOnElement('.oxd-dialog-container-default button:has-text("Yes, Delete")');
-        await AssertUtils.visible(this.findLocator(this.toastSuccess));
-    }
+    const sortedList = await this.getAllTableUsernames();
+    const isNowAscending = sortedList.indexOf(firstUser) < sortedList.indexOf(secondUser);
+    AssertUtils.verifyBooleanEquals(isNowAscending, !isAscending);
+  }
 }
