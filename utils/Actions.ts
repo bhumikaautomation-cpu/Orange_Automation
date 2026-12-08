@@ -1,11 +1,14 @@
 import { Page, Locator } from '@playwright/test';
 import userData from '../data/userData.json';
+import { WaitUtils } from './waitUtils';
 
 export class Actions {
   page: Page;
+  waitUtils: WaitUtils;
 
   constructor(page: Page) {
     this.page = page;
+    this.waitUtils = new WaitUtils(page);
   }
 
   generateRandomText() {
@@ -15,14 +18,19 @@ export class Actions {
   }
 
   async openUrl(url: string) {
-    await this.page.goto(url, { waitUntil: 'domcontentloaded' });
+    await this.page.goto(url);
+    await this.waitUtils.waitForPageLoad();
   }
 
   async clickElement(locator: Locator) {
+    await this.waitUtils.waitUntilEnabled(locator);
     await locator.click();
   }
 
-  async typeText(locator: Locator, text: string) {
+  async enterText(locator: Locator, text: string) {
+    await this.waitUtils.waitUntilVisible(locator);
+    await locator.click();
+    await locator.clear();
     await locator.fill(text);
   }
 

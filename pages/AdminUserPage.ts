@@ -1,67 +1,68 @@
-import { Page, Locator, expect } from '@playwright/test';
+import { Page, Locator } from '@playwright/test';
 import { Actions } from '../utils/Actions';
 import { DashboardPage } from './DashboardPage';
 import { AssertUtils, SortOrder } from '../utils/AssertUtils';
-import { WaitUtils } from '../utils/waitUtils';
+
+type ButtonName = 'Search' | 'Add' | 'Save' | 'Cancel' | 'Yes, Delete' | 'No, Cancel';
 
 export class AdminUsersPage extends Actions {
   dashboard = new DashboardPage(this.page);
-  spinner = this.page.locator('.oxd-loading-spinner');
+  loadingSpinner = this.page.locator('.oxd-loading-spinner');
+  loggedInEmployeeName = this.page.locator('.oxd-userdropdown-name');
 
-  fieldGroup = (label: string) =>
+  formFieldGroup = (label: string) =>
     this.page.locator('.oxd-input-group').filter({
-      has: this.page.locator('label', { hasText: new RegExp(`^${label}$`) }),
+      has: this.page.locator('label').getByText(label, { exact: true }),
     });
-  inputField = (label: string) => this.fieldGroup(label).locator('input');
-  dropdownField = (label: string) => this.fieldGroup(label).locator('.oxd-select-text');
-  errorLabel = (label: string) =>
-    this.fieldGroup(label).locator('.oxd-input-field-error-message');
+  inputByLabel = (label: string) => this.formFieldGroup(label).locator('input');
+  dropdownByLabel = (label: string) => this.formFieldGroup(label).locator('.oxd-select-text');
+  errorMessageByLabel = (label: string) =>
+    this.formFieldGroup(label).locator('.oxd-input-field-error-message');
+  buttonByName = (name: ButtonName) => this.page.getByRole('button', { name });
 
-  searchUsernameBox = this.inputField('Username');
-  searchButton = this.page.getByRole('button', { name: 'Search' });
-  addButton = this.page.getByRole('button', { name: 'Add' });
-  saveButton = this.page.getByRole('button', { name: 'Save' });
-  cancelButton = this.page.getByRole('button', { name: 'Cancel' });
+  searchUsernameInput = this.inputByLabel('Username');
 
   usersTable = this.page.locator('.oxd-table');
   tableHeaders = this.usersTable.locator('[role="columnheader"]');
   tableRows = this.usersTable.locator('.oxd-table-body .oxd-table-card');
   rowCells = (row: Locator) => row.locator('[role="cell"]');
-  noRecordsText = this.page.locator('.orangehrm-horizontal-padding').getByText('No Records Found');
+  noRecordsMessage = this.page.locator('span').getByText('No Records Found', { exact: true });
 
-  usernameHeader = this.usersTable.locator('.oxd-table-header-cell', { hasText: 'Username' });
-  sortIcon = this.usernameHeader.locator('.oxd-table-header-sort-icon');
-  sortMenu = this.usersTable.locator('.oxd-table-header-sort-dropdown.--active');
-  sortChoice = (order: SortOrder) => this.sortMenu.getByText(order, { exact: true });
+  usernameColumnHeader = this.usersTable.locator('.oxd-table-header-cell', { hasText: 'Username' });
+  usernameSortIcon = this.usernameColumnHeader.locator('.oxd-table-header-sort-icon');
+  sortDropdownMenu = this.usersTable.locator('.oxd-table-header-sort-dropdown.--active');
+  sortOrderOption = (order: SortOrder) => this.sortDropdownMenu.getByText(order, { exact: true });
 
-  userRow = (username: string) =>
+  userRowByUsername = (username: string) =>
     this.tableRows.filter({
-      has: this.page.locator('[role="cell"]', { hasText: new RegExp(`^${username}$`) }),
+      has: this.page.locator('[role="cell"]').getByText(username, { exact: true }),
     });
-  editIcon = (username: string) => this.userRow(username).locator('.bi-pencil-fill');
-  deleteIcon = (username: string) => this.userRow(username).locator('.bi-trash');
+  editUserIcon = (username: string) => this.userRowByUsername(username).locator('.bi-pencil-fill');
+  deleteUserIcon = (username: string) => this.userRowByUsername(username).locator('.bi-trash');
 
-  dropdownOptions = this.page.locator('[role="listbox"] [role="option"]');
-  dropdownChoice = (text: string) => this.dropdownOptions.filter({ hasText: text }).first();
-  firstEmployeeOption = this.dropdownOptions.first();
+  userRoleDropdownOption = (role: string) =>
+    this.page.getByRole('option', { name: role, exact: true });
+  userStatusDropdownOption = (status: string) =>
+    this.page.getByRole('option', { name: status, exact: true });
+  employeeDropdownOption = (firstName: string, lastName: string) =>
+    this.page
+      .getByRole('option')
+      .filter({ hasText: firstName })
+      .filter({ hasText: lastName });
 
-  employeeBox = this.inputField('Employee Name');
-  usernameBox = this.inputField('Username');
-  passwordBox = this.inputField('Password');
-  confirmPasswordBox = this.inputField('Confirm Password');
+  employeeNameInput = this.inputByLabel('Employee Name');
+  usernameInput = this.inputByLabel('Username');
+  passwordInput = this.inputByLabel('Password');
+  confirmPasswordInput = this.inputByLabel('Confirm Password');
   changePasswordCheckbox = this.page.locator('.oxd-checkbox-input');
-
-  confirmDeleteButton = this.page.getByRole('button', { name: 'Yes, Delete' });
-  cancelDeleteButton = this.page.getByRole('button', { name: 'No, Cancel' });
 
   constructor(page: Page) {
     super(page);
   }
 
   async waitForTableReady() {
-    await WaitUtils.waitUntilHidden(this.spinner);
-    const tableOrEmpty = this.tableRows.first().or(this.noRecordsText);
-    await expect(tableOrEmpty).toBeVisible();
+    await this.waitUtils.waitUntilHidden(this.loadingSpinner);
+    await this.waitUtils.waitUntilVisible(this.usersTable);
   }
 
   async openUsersPage() {
@@ -72,57 +73,68 @@ export class AdminUsersPage extends Actions {
   }
 
   async clickAddButton() {
-    await this.clickElement(this.addButton);
-    await WaitUtils.waitUntilHidden(this.spinner);
+    await this.clickElement(this.buttonByName('Add'));
+    await this.waitUtils.waitUntilHidden(this.loadingSpinner);
   }
 
   async enterSearchUsername(username: string) {
-    await this.typeText(this.searchUsernameBox, username);
+    await this.enterText(this.searchUsernameInput, username);
   }
 
   async clickSearchButton() {
-    await this.clickElement(this.searchButton);
+    await this.clickElement(this.buttonByName('Search'));
     await this.waitForTableReady();
   }
 
   async selectUserRole(role: string) {
-    await this.clickElement(this.dropdownField('User Role'));
-    await this.clickElement(this.dropdownChoice(role));
+    await this.clickElement(this.dropdownByLabel('User Role'));
+    await this.clickElement(this.userRoleDropdownOption(role));
   }
 
-  async selectEmployeeName(letter = 'a') {
-    await this.typeText(this.employeeBox, letter);
-    await expect(this.firstEmployeeOption).not.toHaveText('Searching....');
-    await this.clickElement(this.firstEmployeeOption);
+  async getDynamicEmployeeName() {
+    await this.waitUtils.waitUntilVisible(this.loggedInEmployeeName);
+    return (await this.loggedInEmployeeName.innerText()).trim();
+  }
+
+  async selectEmployeeName(employeeName: string) {
+    const nameParts = employeeName.trim().split(/\s+/);
+    const firstName = nameParts[0];
+    const lastName = nameParts[nameParts.length - 1];
+
+    await this.enterText(this.employeeNameInput, firstName);
+    const matchingOption = this.employeeDropdownOption(firstName, lastName);
+    await this.waitUtils.waitUntilVisible(matchingOption);
+    const selectedFullName = (await matchingOption.innerText()).trim();
+    await this.clickElement(matchingOption);
+    await this.waitUtils.waitForInputValue(this.employeeNameInput, selectedFullName);
   }
 
   async enterEmployeeNameText(text: string) {
-    await this.typeText(this.employeeBox, text);
+    await this.enterText(this.employeeNameInput, text);
   }
 
   async selectUserStatus(status: string) {
-    await this.clickElement(this.dropdownField('Status'));
-    await this.clickElement(this.dropdownChoice(status));
+    await this.clickElement(this.dropdownByLabel('Status'));
+    await this.clickElement(this.userStatusDropdownOption(status));
   }
 
   async enterUsername(username: string) {
-    await this.typeText(this.usernameBox, username);
+    await this.enterText(this.usernameInput, username);
   }
 
   async enterPassword(password: string) {
-    await this.typeText(this.passwordBox, password);
+    await this.enterText(this.passwordInput, password);
   }
 
   async enterConfirmPassword(confirmPassword: string) {
-    await this.typeText(this.confirmPasswordBox, confirmPassword);
+    await this.enterText(this.confirmPasswordInput, confirmPassword);
   }
 
   async toggleChangePassword() {
     await this.clickElement(this.changePasswordCheckbox);
   }
-
   async clickSaveButton() {
-    await this.clickElement(this.saveButton);
+    await this.clickElement(this.buttonByName('Save'));
   }
 
   async saveAndReturnToList() {
@@ -131,36 +143,37 @@ export class AdminUsersPage extends Actions {
   }
 
   async clickCancelButton() {
-    await this.clickElement(this.cancelButton);
+    await this.clickElement(this.buttonByName('Cancel'));
     await this.waitForTableReady();
   }
 
   async clickEditIcon(username: string) {
-    await this.clickElement(this.editIcon(username));
-    await WaitUtils.waitUntilHidden(this.spinner);
+    await this.clickElement(this.editUserIcon(username));
+    await this.waitUtils.waitUntilHidden(this.loadingSpinner);
   }
 
   async clickDeleteIcon(username: string) {
-    await this.clickElement(this.deleteIcon(username));
+    await this.clickElement(this.deleteUserIcon(username));
   }
 
   async clickConfirmDelete() {
-    await this.clickElement(this.confirmDeleteButton);
+    await this.clickElement(this.buttonByName('Yes, Delete'));
     await this.waitForTableReady();
   }
 
   async clickCancelDelete() {
-    await this.clickElement(this.cancelDeleteButton);
+    await this.clickElement(this.buttonByName('No, Cancel'));
   }
 
   async clickSortIcon() {
-    await this.clickElement(this.sortIcon);
+    await this.clickElement(this.usernameSortIcon);
   }
 
   async selectSortOrder(order: SortOrder) {
-    await this.clickElement(this.sortChoice(order));
-    await WaitUtils.waitUntilHidden(this.spinner);
+    await this.clickElement(this.sortOrderOption(order));
+    await this.waitUtils.waitUntilHidden(this.loadingSpinner);
   }
+
   createDynamicUsername(prefix = 'btest@') {
     return `${prefix}${this.generateRandomText()}`;
   }
@@ -172,10 +185,11 @@ export class AdminUsersPage extends Actions {
   async createNewUser(username = this.createDynamicUsername()) {
     const { roles, statuses } = this.getTestData();
     const password = this.createDynamicPassword();
+    const employeeName = await this.getDynamicEmployeeName();
 
     await this.clickAddButton();
     await this.selectUserRole(roles.ess);
-    await this.selectEmployeeName();
+    await this.selectEmployeeName(employeeName);
     await this.selectUserStatus(statuses.enabled);
     await this.enterUsername(username);
     await this.enterPassword(password);
@@ -194,12 +208,12 @@ export class AdminUsersPage extends Actions {
   async openEditForm(username: string) {
     await this.searchByUsername(username);
     await this.clickEditIcon(username);
-    await expect(this.usernameBox).toHaveValue(username);
+    await this.waitUtils.waitForInputValue(this.usernameInput, username);
   }
 
   async editUserDetails(oldUsername: string) {
     const { roles, statuses } = this.getTestData();
-    const newUsername = this.createDynamicUsername('btest@edit_');
+    const newUsername = this.createDynamicUsername();
 
     await this.openEditForm(oldUsername);
     await this.selectUserRole(roles.admin);
@@ -210,14 +224,10 @@ export class AdminUsersPage extends Actions {
     return newUsername;
   }
 
-  async deleteDisplayedUser(username: string) {
-    await this.clickDeleteIcon(username);
-    await this.clickConfirmDelete();
-  }
-
   async confirmDeleteUser(username: string) {
     await this.searchByUsername(username);
-    await this.deleteDisplayedUser(username);
+    await this.clickDeleteIcon(username);
+    await this.clickConfirmDelete();
   }
 
   async cancelDeleteUser(username: string) {
@@ -227,18 +237,8 @@ export class AdminUsersPage extends Actions {
   }
 
   async verifyFieldValidationError(fieldLabel: string, expectedMessage: string) {
-    const errorElement = this.errorLabel(fieldLabel);
+    const errorElement = this.errorMessageByLabel(fieldLabel);
     await AssertUtils.verifyContainsText(errorElement, expectedMessage);
-  }
-
-  async verifyAddFieldError(fieldLabel: string, value: string, expectedMessage: string) {
-    await this.clickAddButton();
-    if (fieldLabel === 'Employee Name') await this.enterEmployeeNameText(value);
-    if (fieldLabel === 'Username') await this.enterUsername(value);
-    if (fieldLabel === 'Password') await this.enterPassword(value);
-    await this.clickSaveButton();
-    await this.verifyFieldValidationError(fieldLabel, expectedMessage);
-    await this.clickCancelButton();
   }
 
   async verifyDuplicateUsernameError(existingUsername: string) {
@@ -272,7 +272,7 @@ export class AdminUsersPage extends Actions {
 
   async verifyUserExistsInTable(username: string, role: string, status: string) {
     await this.searchByUsername(username);
-    const row = this.userRow(username);
+    const row = this.userRowByUsername(username);
     await AssertUtils.verifyVisible(row);
     await AssertUtils.verifyContainsText(row, role);
     await AssertUtils.verifyContainsText(row, status);
@@ -280,27 +280,31 @@ export class AdminUsersPage extends Actions {
 
   async verifyUserNotInTable(username: string) {
     await this.searchByUsername(username);
-    await AssertUtils.verifyVisible(this.noRecordsText);
+    await AssertUtils.verifyVisible(this.noRecordsMessage);
   }
 
   async getAllTableUsernames() {
-    await AssertUtils.verifyVisible(this.tableRows.first());
+    await this.waitForTableReady();
     const headers = await this.tableHeaders.allInnerTexts();
     const usernameIndex = headers.findIndex((text) => text.trim().startsWith('Username'));
+    if (usernameIndex === -1) {
+      throw new Error('Column "Username" not found in table headers');
+    }
+
     const rows = await this.tableRows.all();
     const usernames: string[] = [];
-
     for (const row of rows) {
       const cells = await this.rowCells(row).allInnerTexts();
-      usernames.push(cells[usernameIndex].trim());
+      const value = cells[usernameIndex]?.trim();
+      if (value) usernames.push(value);
     }
     return usernames;
   }
 
-   async verifyUsernameSorting(firstUser: string, secondUser: string) {
+  async verifyUsernameSorting(firstUser: string, secondUser: string) {
     const defaultList = await this.getAllTableUsernames();
-    expect(defaultList).toContain(firstUser);
-    expect(defaultList).toContain(secondUser);
+    AssertUtils.verifyListContains(defaultList, firstUser);
+    AssertUtils.verifyListContains(defaultList, secondUser);
 
     const isAscending = defaultList.indexOf(firstUser) < defaultList.indexOf(secondUser);
     const nextOrder: SortOrder = isAscending ? 'Descending' : 'Ascending';
@@ -310,6 +314,6 @@ export class AdminUsersPage extends Actions {
 
     const sortedList = await this.getAllTableUsernames();
     const isNowAscending = sortedList.indexOf(firstUser) < sortedList.indexOf(secondUser);
-    expect(isNowAscending).toBe(!isAscending);
+    AssertUtils.verifyBooleanEquals(isNowAscending, !isAscending);
   }
 }

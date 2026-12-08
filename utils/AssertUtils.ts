@@ -15,20 +15,11 @@ export class AssertUtils {
     await expect(locator).toContainText(text);
   }
 
-  static sortTextList(items: string[], order: SortOrder) {
-    const sorted = [...items].sort((first, second) =>
-      first.trim().toUpperCase() > second.trim().toUpperCase() ? 1 : -1
-    );
-    return order === 'Ascending' ? sorted : sorted.reverse();
+  static verifyListContains(items: string[], expectedItem: string) {
+    expect(items).toContain(expectedItem);
   }
 
-  static isListSorted(items: string[], order: SortOrder) {
-    const expected = this.sortTextList(items, order);
-    return items.join(',') === expected.join(',');
-  }
-
-  static verifyListSorted(actualItems: string[], order: SortOrder) {
-    const expected = this.sortTextList(actualItems, order);
-    expect(actualItems).toEqual(expected);
+  static verifyBooleanEquals(actual: boolean, expected: boolean) {
+    expect(actual).toBe(expected);
   }
 }

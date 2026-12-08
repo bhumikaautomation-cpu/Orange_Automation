@@ -1,7 +1,33 @@
-import { expect, Locator } from '@playwright/test';
+import { expect, Locator, Page } from '@playwright/test';
 
 export class WaitUtils {
-  static async waitUntilHidden(locator: Locator) {
-    await expect(locator.first()).toBeHidden();
+  page: Page;
+
+  constructor(page: Page) {
+    this.page = page;
+  }
+
+  async waitForPageLoad() {
+    await this.page.waitForLoadState('domcontentloaded');
+  }
+
+  async waitForUrlContains(urlPart: string) {
+    await expect(this.page).toHaveURL(new RegExp(urlPart));
+  }
+
+  async waitUntilVisible(locator: Locator) {
+    await expect(locator).toBeVisible();
+  }
+
+  async waitUntilHidden(locator: Locator) {
+    await expect(locator).toBeHidden();
+  }
+
+  async waitUntilEnabled(locator: Locator) {
+    await expect(locator).toBeEnabled();
+  }
+
+  async waitForInputValue(locator: Locator, expectedValue: string) {
+    await expect(locator).toHaveValue(expectedValue);
   }
 }
