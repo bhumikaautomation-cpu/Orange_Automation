@@ -1,13 +1,21 @@
-import { test as base, BrowserContext, Page } from '@playwright/test';
+import { test as playwrightTest, Page } from '@playwright/test';
 import { LoginPage } from '../pages/LoginPage';
+<<<<<<< HEAD
 import { AdminUserPage } from '../pages/AdminUserPage';
 import { JobCategoryPage } from '../pages/JobCategoryPage';
+=======
+import { DashboardPage } from '../pages/DashboardPage';
+import { AdminUsersPage } from '../pages/AdminUserPage';
+>>>>>>> origin/test/admin-search-edit-delete-user
 
-type WorkerFixtures = {
-  sharedContext: BrowserContext;
-  sharedPage: Page;
+let sharedPage: Page;
+
+type FrameworkFixtures = {
+  adminUsersPage: AdminUsersPage;
+  newUser: string;
 };
 
+<<<<<<< HEAD
 type TestFixtures = {
   loginPage: LoginPage;
   adminUserPage: AdminUserPage;
@@ -40,16 +48,19 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
 
   page: async ({ sharedPage }, use) => {
     await use(sharedPage);
+=======
+export const test = playwrightTest.extend<FrameworkFixtures>({
+  adminUsersPage: async ({}: {}, use) => {
+    const adminUsersPage = new AdminUsersPage(sharedPage);
+    await adminUsersPage.openUsersPage();
+    await use(adminUsersPage);
+>>>>>>> origin/test/admin-search-edit-delete-user
   },
 
-  loginPage: async ({ sharedPage }, use) => {
-    await use(new LoginPage(sharedPage));
-  },
-
-  adminUserPage: async ({ sharedPage }, use) => {
-    const adminUserPage = new AdminUserPage(sharedPage);
-    await adminUserPage.ensureOnListPage();
-    await use(adminUserPage);
+  newUser: async ({ adminUsersPage }, use) => {
+    const username = await adminUsersPage.createNewUser();
+    await use(username);
+    await adminUsersPage.confirmDeleteUser(username);
   },
 
   jobCategoryPage: async ({ sharedPage }, use) => {
@@ -57,6 +68,21 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
     await jobCategoryPage.ensureOnListPage();
     await use(jobCategoryPage);
   },
+});
+
+test.beforeAll(async ({ browser }) => {
+  sharedPage = await browser.newPage();
+  const loginPage = new LoginPage(sharedPage);
+  const dashboardPage = new DashboardPage(sharedPage);
+  const { credentials } = loginPage.getTestData();
+
+  await loginPage.openLoginPage();
+  await loginPage.loginToApp(credentials.username, credentials.password);
+  await dashboardPage.openAdminModule();
+});
+
+test.afterAll(async () => {
+  await sharedPage.close();
 });
 
 export { expect } from '@playwright/test';

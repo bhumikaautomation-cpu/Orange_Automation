@@ -1,21 +1,33 @@
-import { Page, Locator, expect } from '@playwright/test';
+import { expect, Locator, Page } from '@playwright/test';
 
 export class WaitUtils {
-    page: Page;
+  page: Page;
 
-    constructor(page: Page) {
-        this.page = page;
-    }
+  constructor(page: Page) {
+    this.page = page;
+  }
 
-    static async waitForVisible(locator: Locator, timeout?: number) {
-        await locator.waitFor({ state: 'visible', timeout });
-    }
+  async waitForPageLoad() {
+    await this.page.waitForLoadState('domcontentloaded');
+  }
 
-    static async waitForHidden(locator: Locator) {
-        await expect(locator.filter({ visible: true })).toHaveCount(0);
-    }
+  async waitForUrlContains(urlPart: string) {
+    await expect(this.page).toHaveURL(new RegExp(urlPart));
+  }
 
-    static async waitForDropdownVisible(dropdownContainer: Locator) {
-        await dropdownContainer.waitFor({ state: 'visible' });
-    }
+  async waitUntilVisible(locator: Locator) {
+    await expect(locator).toBeVisible();
+  }
+
+  async waitUntilHidden(locator: Locator) {
+    await expect(locator).toBeHidden();
+  }
+
+  async waitUntilEnabled(locator: Locator) {
+    await expect(locator).toBeEnabled();
+  }
+
+  async waitForInputValue(locator: Locator, expectedValue: string) {
+    await expect(locator).toHaveValue(expectedValue);
+  }
 }
