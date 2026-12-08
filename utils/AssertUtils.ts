@@ -1,30 +1,25 @@
 import { expect, Locator } from '@playwright/test';
 
+export type SortOrder = 'Ascending' | 'Descending';
+
 export class AssertUtils {
-    static async visible(locator: Locator) {
-        await expect(locator).toBeVisible();
-    }
+  static async verifyVisible(locator: Locator) {
+    await expect(locator).toBeVisible();
+  }
 
-    static async exactText(locator: Locator, text: string) {
-        await expect(locator).toHaveText(text);
-    }
+  static async verifyExactText(locator: Locator, text: string) {
+    await expect(locator).toHaveText(text);
+  }
 
-    static async containsText(locator: Locator, text: string) {
-        await expect(locator).toContainText(text);
-    }
+  static async verifyContainsText(locator: Locator, text: string) {
+    await expect(locator).toContainText(text);
+  }
 
-    static async count(locator: Locator, expected: number) {
-        await expect(locator).toHaveCount(expected);
-    }
+  static verifyListContains(items: string[], expectedItem: string) {
+    expect(items).toContain(expectedItem);
+  }
 
-    static verifySorted(names: string[], direction: 'Ascending' | 'Descending') {
-        const actual = names.map((name) => name.toLowerCase());
-        const sortedNames = [...actual].sort();
-
-        if (direction === 'Descending') {
-            sortedNames.reverse();
-        }
-
-        expect(actual).toEqual(sortedNames);
-    }
+  static verifyBooleanEquals(actual: boolean, expected: boolean) {
+    expect(actual).toBe(expected);
+  }
 }
