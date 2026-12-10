@@ -8,7 +8,7 @@ export class WaitUtils {
   }
 
   async waitForPageLoad() {
-    await this.page.waitForLoadState('domcontentloaded');
+    await this.page.waitForLoadState('load');
   }
 
   async waitForUrlContains(urlPart: string) {
@@ -29,5 +29,8 @@ export class WaitUtils {
 
   async waitForInputValue(locator: Locator, expectedValue: string) {
     await expect(locator).toHaveValue(expectedValue);
+  }
+  async waitForNonEmptyList(locator: Locator) {
+    await expect(locator).not.toHaveCount(0);
   }
 }

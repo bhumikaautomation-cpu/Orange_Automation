@@ -1,14 +1,11 @@
 import { Page, Locator } from '@playwright/test';
 import { Actions } from '../utils/Actions';
-import { DashboardPage } from './DashboardPage';
 import { AssertUtils, SortOrder } from '../utils/AssertUtils';
 
 type ButtonName = 'Search' | 'Add' | 'Save' | 'Cancel' | 'Yes, Delete' | 'No, Cancel';
 
 export class AdminUsersPage extends Actions {
-  dashboard = new DashboardPage(this.page);
   loadingSpinner = this.page.locator('.oxd-loading-spinner');
-  loggedInEmployeeName = this.page.locator('.oxd-userdropdown-name');
 
   formFieldGroup = (label: string) =>
     this.page.locator('.oxd-input-group').filter({
@@ -44,11 +41,11 @@ export class AdminUsersPage extends Actions {
     this.page.getByRole('option', { name: role, exact: true });
   userStatusDropdownOption = (status: string) =>
     this.page.getByRole('option', { name: status, exact: true });
-  employeeDropdownOption = (firstName: string, lastName: string) =>
-    this.page
-      .getByRole('option')
-      .filter({ hasText: firstName })
-      .filter({ hasText: lastName });
+  employeeDropdownOptions = this.page
+    .getByRole('option')
+    .filter({ hasNotText: /Searching|No Records Found/ });
+  employeeOptionByName = (employeeName: string) =>
+    this.page.getByRole('option', { name: employeeName, exact: true });
 
   employeeNameInput = this.inputByLabel('Employee Name');
   usernameInput = this.inputByLabel('Username');
@@ -67,7 +64,9 @@ export class AdminUsersPage extends Actions {
 
   async openUsersPage() {
     if (!this.page.url().includes('/admin/viewSystemUsers')) {
-      await this.dashboard.openAdminModule();
+      const { loginUrl } = this.getTestData();
+      const usersUrl = loginUrl.replace('/auth/login', '/admin/viewSystemUsers');
+      await this.openUrl(usersUrl);
       await this.waitForTableReady();
     }
   }
@@ -91,22 +90,24 @@ export class AdminUsersPage extends Actions {
     await this.clickElement(this.userRoleDropdownOption(role));
   }
 
-  async getDynamicEmployeeName() {
-    await this.waitUtils.waitUntilVisible(this.loggedInEmployeeName);
-    return (await this.loggedInEmployeeName.innerText()).trim();
-  }
+  async selectEmployeeName(searchLetter = 'e') {
+    await this.enterText(this.employeeNameInput, searchLetter);
+    await this.waitUtils.waitForNonEmptyList(this.employeeDropdownOptions);
 
-  async selectEmployeeName(employeeName: string) {
-    const nameParts = employeeName.trim().split(/\s+/);
-    const firstName = nameParts[0];
-    const lastName = nameParts[nameParts.length - 1];
+    const optionTexts = await this.employeeDropdownOptions.allTextContents();
+    let selectedEmployee = optionTexts[0].trim();
 
-    await this.enterText(this.employeeNameInput, firstName);
-    const matchingOption = this.employeeDropdownOption(firstName, lastName);
-    await this.waitUtils.waitUntilVisible(matchingOption);
-    const selectedFullName = (await matchingOption.innerText()).trim();
+    for (const text of optionTexts) {
+      const cleanText = text.trim();
+      if (optionTexts.indexOf(text) === optionTexts.lastIndexOf(text)) {
+        selectedEmployee = cleanText;
+        break;
+      }
+    }
+
+    const matchingOption = this.employeeOptionByName(selectedEmployee);
     await this.clickElement(matchingOption);
-    await this.waitUtils.waitForInputValue(this.employeeNameInput, selectedFullName);
+    await this.waitUtils.waitForInputValue(this.employeeNameInput, selectedEmployee);
   }
 
   async enterEmployeeNameText(text: string) {
@@ -185,11 +186,10 @@ export class AdminUsersPage extends Actions {
   async createNewUser(username = this.createDynamicUsername()) {
     const { roles, statuses } = this.getTestData();
     const password = this.createDynamicPassword();
-    const employeeName = await this.getDynamicEmployeeName();
 
     await this.clickAddButton();
     await this.selectUserRole(roles.ess);
-    await this.selectEmployeeName(employeeName);
+    await this.selectEmployeeName();
     await this.selectUserStatus(statuses.enabled);
     await this.enterUsername(username);
     await this.enterPassword(password);
@@ -222,6 +222,14 @@ export class AdminUsersPage extends Actions {
     await this.saveAndReturnToList();
 
     return newUsername;
+  }
+
+    async cancelEditUser(oldUsername: string) {
+    const unsavedUsername = this.createDynamicUsername();
+    await this.openEditForm(oldUsername);
+    await this.enterUsername(unsavedUsername);
+    await this.clickCancelButton();
+    return unsavedUsername;
   }
 
   async confirmDeleteUser(username: string) {

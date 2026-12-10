@@ -123,4 +123,57 @@ test.describe('OrangeHRM User Management Suite', () => {
       await adminUsersPage.confirmDeleteUser(secondUser);
     }
   });
+
+    test('TC18 - Validate max 40 characters Username error on Add User form', async ({ adminUsersPage }) => {
+    const { messages } = adminUsersPage.getTestData();
+    await adminUsersPage.clickAddButton();
+    await adminUsersPage.enterUsername(`btest@${'a'.repeat(36)}`);
+    await adminUsersPage.clickSaveButton();
+    await adminUsersPage.verifyFieldValidationError('Username', messages.longUsername);
+    await adminUsersPage.clickCancelButton();
+  });
+
+  test('TC19 - Validate Password with spaces error on Add User form', async ({ adminUsersPage }) => {
+    const { messages } = adminUsersPage.getTestData();
+    await adminUsersPage.clickAddButton();
+    await adminUsersPage.enterPassword('Pass@ 123');
+    await adminUsersPage.clickSaveButton();
+    await adminUsersPage.verifyFieldValidationError('Password', messages.passwordSpaces);
+    await adminUsersPage.clickCancelButton();
+  });
+
+  test('TC20 - Validate max 64 characters Password error on Add User form', async ({ adminUsersPage }) => {
+    const { messages } = adminUsersPage.getTestData();
+    await adminUsersPage.clickAddButton();
+    await adminUsersPage.enterPassword(`Pass@1${'a'.repeat(60)}`);
+    await adminUsersPage.clickSaveButton();
+    await adminUsersPage.verifyFieldValidationError('Password', messages.longPassword);
+    await adminUsersPage.clickCancelButton();
+  });
+
+  test('TC21 - Validate short Username length error on Edit User form', async ({ adminUsersPage, newUser }) => {
+    const { messages } = adminUsersPage.getTestData();
+    await adminUsersPage.openEditForm(newUser);
+    await adminUsersPage.enterUsername('usr');
+    await adminUsersPage.clickSaveButton();
+    await adminUsersPage.verifyFieldValidationError('Username', messages.shortUsername);
+    await adminUsersPage.clickCancelButton();
+  });
+
+  test('TC22 - Validate short Password length error on Edit User form', async ({ adminUsersPage, newUser }) => {
+    const { messages } = adminUsersPage.getTestData();
+    await adminUsersPage.openEditForm(newUser);
+    await adminUsersPage.toggleChangePassword();
+    await adminUsersPage.enterPassword('Pass1');
+    await adminUsersPage.clickSaveButton();
+    await adminUsersPage.verifyFieldValidationError('Password', messages.shortPassword);
+    await adminUsersPage.clickCancelButton();
+  });
+
+  test('TC23 - Cancel edit keeps original user details in list', async ({ adminUsersPage, newUser }) => {
+    const { roles, statuses } = adminUsersPage.getTestData();
+    const unsavedUsername = await adminUsersPage.cancelEditUser(newUser);
+    await adminUsersPage.verifyUserExistsInTable(newUser, roles.ess, statuses.enabled);
+    await adminUsersPage.verifyUserNotInTable(unsavedUsername);
+  });
 });
