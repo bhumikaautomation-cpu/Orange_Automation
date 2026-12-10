@@ -21,17 +21,17 @@
   ],
   "messages": {
     "required": "Required",
-    "confirmPasswordRequired": "Passwords do not match",
     "invalidEmployee": "Invalid",
     "shortUsername": "Should be at least 5 characters",
+    "longUsername": "Should not exceed 40 characters",
     "duplicateUsername": "Already exists",
     "shortPassword": "Should have at least 7 characters",
+    "longPassword": "Should not exceed 64 characters",
+    "passwordSpaces": "Your password should not contain spaces",
     "missingLowercase": "Your password must contain minimum 1 lower-case letter",
     "missingNumber": "Your password must contain minimum 1 number",
     "passwordMismatch": "Passwords do not match",
-    "duplicateJobCategory": "Already exists"
-  },
-  "jobCategories": {
-    "nameLabel": "Name"
+    "duplicateJobCategory": "Already exists",
+    "max50Chars": "Should not exceed 50 characters"
   }
 }
