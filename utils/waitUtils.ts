@@ -27,9 +27,14 @@ export class WaitUtils {
     await expect(locator).toBeEnabled();
   }
 
+  async waitUntilChecked(locator: Locator) {
+    await expect(locator).toBeChecked();
+  }
+
   async waitForInputValue(locator: Locator, expectedValue: string) {
     await expect(locator).toHaveValue(expectedValue);
   }
+
   async waitForNonEmptyList(locator: Locator) {
     await expect(locator).not.toHaveCount(0);
   }

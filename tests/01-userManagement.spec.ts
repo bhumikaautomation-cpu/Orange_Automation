@@ -74,14 +74,17 @@ test.describe('OrangeHRM User Management Suite', () => {
 
   test('TC12 - Edit newly created user role, status and username', async ({ adminUsersPage }) => {
     const { roles, statuses } = adminUsersPage.getTestData();
-    const oldUsername = await adminUsersPage.createNewUser();
-    let activeUsername = oldUsername;
+    let activeUsername: string | undefined;
     try {
+      const oldUsername = await adminUsersPage.createNewUser();
+      activeUsername = oldUsername;
       const updatedUsername = await adminUsersPage.editUserDetails(oldUsername);
       activeUsername = updatedUsername;
       await adminUsersPage.verifyUserExistsInTable(updatedUsername, roles.admin, statuses.disabled);
     } finally {
-      await adminUsersPage.confirmDeleteUser(activeUsername);
+      if (activeUsername) {
+        await adminUsersPage.confirmDeleteUser(activeUsername);
+      }
     }
   });
 
@@ -110,21 +113,27 @@ test.describe('OrangeHRM User Management Suite', () => {
   });
 
   test('TC17 - Sort usernames in Ascending & Descending order', async ({ adminUsersPage }) => {
-    const firstUser = await adminUsersPage.createNewUser(
-      adminUsersPage.createDynamicUsername('btest@123_')
-    );
-    const secondUser = await adminUsersPage.createNewUser(
-      adminUsersPage.createDynamicUsername('btest@aaa_')
-    );
+    let firstUser: string | undefined;
+    let secondUser: string | undefined;
     try {
+      firstUser = await adminUsersPage.createNewUser(
+        adminUsersPage.createDynamicUsername('btest@123_')
+      );
+      secondUser = await adminUsersPage.createNewUser(
+        adminUsersPage.createDynamicUsername('btest@aaa_')
+      );
       await adminUsersPage.verifyUsernameSorting(firstUser, secondUser);
     } finally {
-      await adminUsersPage.confirmDeleteUser(firstUser);
-      await adminUsersPage.confirmDeleteUser(secondUser);
+      if (firstUser) {
+        await adminUsersPage.confirmDeleteUser(firstUser);
+      }
+      if (secondUser) {
+        await adminUsersPage.confirmDeleteUser(secondUser);
+      }
     }
   });
 
-    test('TC18 - Validate max 40 characters Username error on Add User form', async ({ adminUsersPage }) => {
+  test('TC18 - Validate max 40 characters Username error on Add User form', async ({ adminUsersPage }) => {
     const { messages } = adminUsersPage.getTestData();
     await adminUsersPage.clickAddButton();
     await adminUsersPage.enterUsername(`btest@${'a'.repeat(36)}`);
@@ -136,7 +145,7 @@ test.describe('OrangeHRM User Management Suite', () => {
   test('TC19 - Validate Password with spaces error on Add User form', async ({ adminUsersPage }) => {
     const { messages } = adminUsersPage.getTestData();
     await adminUsersPage.clickAddButton();
-    await adminUsersPage.enterPassword('Pass@ 123');
+    await adminUsersPage.enterPassword(adminUsersPage.createPasswordWithSpaces());
     await adminUsersPage.clickSaveButton();
     await adminUsersPage.verifyFieldValidationError('Password', messages.passwordSpaces);
     await adminUsersPage.clickCancelButton();

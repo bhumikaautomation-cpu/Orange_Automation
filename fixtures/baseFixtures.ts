@@ -11,6 +11,7 @@ type FrameworkFixtures = {
   newUser: string;
   jobPage: JobCategoriesPage;
   newCategory: string;
+  newCategories: string[];
 };
 
 export const test = playwrightTest.extend<FrameworkFixtures>({
@@ -21,9 +22,15 @@ export const test = playwrightTest.extend<FrameworkFixtures>({
   },
 
   newUser: async ({ adminUsersPage }, use) => {
-    const username = await adminUsersPage.createNewUser();
-    await use(username);
-    await adminUsersPage.confirmDeleteUser(username);
+    let username: string | undefined;
+    try {
+      username = await adminUsersPage.createNewUser();
+      await use(username);
+    } finally {
+      if (username) {
+        await adminUsersPage.confirmDeleteUser(username);
+      }
+    }
   },
 
   jobPage: async ({}, use) => {
@@ -33,9 +40,28 @@ export const test = playwrightTest.extend<FrameworkFixtures>({
   },
 
   newCategory: async ({ jobPage }, use) => {
-    const categoryName = await jobPage.createCategory();
-    await use(categoryName);
-    await jobPage.deleteCategory(categoryName);
+    let categoryName: string | undefined;
+    try {
+      categoryName = await jobPage.createCategory();
+      await use(categoryName);
+    } finally {
+      if (categoryName) {
+        await jobPage.deleteCategory(categoryName);
+      }
+    }
+  },
+
+  newCategories: async ({ jobPage }, use) => {
+    const categories: string[] = [];
+    try {
+      categories.push(await jobPage.createCategory());
+      categories.push(await jobPage.createCategory());
+      await use(categories);
+    } finally {
+      for (const name of categories) {
+        await jobPage.deleteCategory(name);
+      }
+    }
   },
 });
 
@@ -44,12 +70,17 @@ test.beforeAll(async ({ browser }) => {
     const context = await browser.newContext();
     sharedPage = await context.newPage();
     const loginPage = new LoginPage(sharedPage);
-    const dashboardPage = new DashboardPage(sharedPage);
     const { credentials } = loginPage.getTestData();
 
     await loginPage.openLoginPage();
     await loginPage.loginToApp(credentials.username, credentials.password);
-    await dashboardPage.openAdminModule();
+  }
+});
+
+test.afterAll(async () => {
+  if (sharedPage && !sharedPage.isClosed()) {
+    const dashboardPage = new DashboardPage(sharedPage);
+    await dashboardPage.openDashboardPage();
   }
 });
 

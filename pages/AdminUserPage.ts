@@ -1,41 +1,14 @@
-import { Page, Locator } from '@playwright/test';
-import { Actions } from '../utils/Actions';
+import { Page } from '@playwright/test';
+import { CommonPage } from './CommonPage';
 import { AssertUtils, SortOrder } from '../utils/AssertUtils';
 
-type ButtonName = 'Search' | 'Add' | 'Save' | 'Cancel' | 'Yes, Delete' | 'No, Cancel';
-
-export class AdminUsersPage extends Actions {
-  loadingSpinner = this.page.locator('.oxd-loading-spinner');
-
-  formFieldGroup = (label: string) =>
-    this.page.locator('.oxd-input-group').filter({
-      has: this.page.locator('label').getByText(label, { exact: true }),
-    });
-  inputByLabel = (label: string) => this.formFieldGroup(label).locator('input');
-  dropdownByLabel = (label: string) => this.formFieldGroup(label).locator('.oxd-select-text');
-  errorMessageByLabel = (label: string) =>
-    this.formFieldGroup(label).locator('.oxd-input-field-error-message');
-  buttonByName = (name: ButtonName) => this.page.getByRole('button', { name });
-
+export class AdminUsersPage extends CommonPage {
   searchUsernameInput = this.inputByLabel('Username');
 
-  usersTable = this.page.locator('.oxd-table');
-  tableHeaders = this.usersTable.locator('[role="columnheader"]');
-  tableRows = this.usersTable.locator('.oxd-table-body .oxd-table-card');
-  rowCells = (row: Locator) => row.locator('[role="cell"]');
-  noRecordsMessage = this.page.locator('span').getByText('No Records Found', { exact: true });
-
-  usernameColumnHeader = this.usersTable.locator('.oxd-table-header-cell', { hasText: 'Username' });
+  usernameColumnHeader = this.table.locator('.oxd-table-header-cell', { hasText: 'Username' });
   usernameSortIcon = this.usernameColumnHeader.locator('.oxd-table-header-sort-icon');
-  sortDropdownMenu = this.usersTable.locator('.oxd-table-header-sort-dropdown.--active');
+  sortDropdownMenu = this.table.locator('.oxd-table-header-sort-dropdown.--active');
   sortOrderOption = (order: SortOrder) => this.sortDropdownMenu.getByText(order, { exact: true });
-
-  userRowByUsername = (username: string) =>
-    this.tableRows.filter({
-      has: this.page.locator('[role="cell"]').getByText(username, { exact: true }),
-    });
-  editUserIcon = (username: string) => this.userRowByUsername(username).locator('.bi-pencil-fill');
-  deleteUserIcon = (username: string) => this.userRowByUsername(username).locator('.bi-trash');
 
   userRoleDropdownOption = (role: string) =>
     this.page.getByRole('option', { name: role, exact: true });
@@ -57,23 +30,11 @@ export class AdminUsersPage extends Actions {
     super(page);
   }
 
-  async waitForTableReady() {
-    await this.waitUtils.waitUntilHidden(this.loadingSpinner);
-    await this.waitUtils.waitUntilVisible(this.usersTable);
-  }
-
   async openUsersPage() {
     if (!this.page.url().includes('/admin/viewSystemUsers')) {
-      const { loginUrl } = this.getTestData();
-      const usersUrl = loginUrl.replace('/auth/login', '/admin/viewSystemUsers');
-      await this.openUrl(usersUrl);
-      await this.waitForTableReady();
+      await this.dashboard.openAdminModule();
     }
-  }
-
-  async clickAddButton() {
-    await this.clickElement(this.buttonByName('Add'));
-    await this.waitUtils.waitUntilHidden(this.loadingSpinner);
+    await this.waitForTableReady();
   }
 
   async enterSearchUsername(username: string) {
@@ -134,36 +95,14 @@ export class AdminUsersPage extends Actions {
   async toggleChangePassword() {
     await this.clickElement(this.changePasswordCheckbox);
   }
-  async clickSaveButton() {
-    await this.clickElement(this.buttonByName('Save'));
-  }
-
-  async saveAndReturnToList() {
-    await this.clickSaveButton();
-    await this.waitForTableReady();
-  }
-
-  async clickCancelButton() {
-    await this.clickElement(this.buttonByName('Cancel'));
-    await this.waitForTableReady();
-  }
 
   async clickEditIcon(username: string) {
-    await this.clickElement(this.editUserIcon(username));
+    await this.clickElement(this.editIcon(username));
     await this.waitUtils.waitUntilHidden(this.loadingSpinner);
   }
 
   async clickDeleteIcon(username: string) {
-    await this.clickElement(this.deleteUserIcon(username));
-  }
-
-  async clickConfirmDelete() {
-    await this.clickElement(this.buttonByName('Yes, Delete'));
-    await this.waitForTableReady();
-  }
-
-  async clickCancelDelete() {
-    await this.clickElement(this.buttonByName('No, Cancel'));
+    await this.clickElement(this.deleteIcon(username));
   }
 
   async clickSortIcon() {
@@ -181,6 +120,10 @@ export class AdminUsersPage extends Actions {
 
   createDynamicPassword() {
     return `Pass@${this.generateRandomText()}`;
+  }
+
+  createPasswordWithSpaces() {
+    return `Pass@ ${this.generateRandomText()}`;
   }
 
   async createNewUser(username = this.createDynamicUsername()) {
@@ -224,7 +167,7 @@ export class AdminUsersPage extends Actions {
     return newUsername;
   }
 
-    async cancelEditUser(oldUsername: string) {
+  async cancelEditUser(oldUsername: string) {
     const unsavedUsername = this.createDynamicUsername();
     await this.openEditForm(oldUsername);
     await this.enterUsername(unsavedUsername);
@@ -234,19 +177,16 @@ export class AdminUsersPage extends Actions {
 
   async confirmDeleteUser(username: string) {
     await this.searchByUsername(username);
-    await this.clickDeleteIcon(username);
-    await this.clickConfirmDelete();
+    if ((await this.rowByText(username).count()) > 0) {
+      await this.clickDeleteIcon(username);
+      await this.clickConfirmDelete();
+    }
   }
 
   async cancelDeleteUser(username: string) {
     await this.searchByUsername(username);
     await this.clickDeleteIcon(username);
     await this.clickCancelDelete();
-  }
-
-  async verifyFieldValidationError(fieldLabel: string, expectedMessage: string) {
-    const errorElement = this.errorMessageByLabel(fieldLabel);
-    await AssertUtils.verifyContainsText(errorElement, expectedMessage);
   }
 
   async verifyDuplicateUsernameError(existingUsername: string) {
@@ -280,7 +220,7 @@ export class AdminUsersPage extends Actions {
 
   async verifyUserExistsInTable(username: string, role: string, status: string) {
     await this.searchByUsername(username);
-    const row = this.userRowByUsername(username);
+    const row = this.rowByText(username);
     await AssertUtils.verifyVisible(row);
     await AssertUtils.verifyContainsText(row, role);
     await AssertUtils.verifyContainsText(row, status);
