@@ -34,7 +34,13 @@ export class Actions {
     await locator.fill(text);
   }
 
-  getTestData() {
-    return userData;
+    getTestData() {
+    return {
+      ...userData,
+      credentials: {
+        username: process.env[userData.credentials.username] || '',
+        password: process.env[userData.credentials.password] || '',
+      },
+    };
   }
 }

@@ -1,8 +1,8 @@
 {
   "loginUrl": "https://opensource-demo.orangehrmlive.com/web/index.php/auth/login",
   "credentials": {
-    "username": "Admin",
-    "password": "admin123"
+    "username": "ORANGEHRM_USR",
+    "password": "ORANGEHRM_PSW"
   },
   "roles": {
     "admin": "Admin",
@@ -27,11 +27,11 @@
     "duplicateUsername": "Already exists",
     "shortPassword": "Should have at least 7 characters",
     "longPassword": "Should not exceed 64 characters",
-    "passwordSpaces": "Your password should not contain spaces",
     "missingLowercase": "Your password must contain minimum 1 lower-case letter",
     "missingNumber": "Your password must contain minimum 1 number",
+    "passwordSpaces": "Your password should not contain spaces",
     "passwordMismatch": "Passwords do not match",
-    "duplicateJobCategory": "Already exists",
-    "max50Chars": "Should not exceed 50 characters"
+    "max50Chars": "Should not exceed 50 characters",
+    "duplicateJobCategory": "Already exists"
   }
 }

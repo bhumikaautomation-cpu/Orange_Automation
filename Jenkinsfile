@@ -1,10 +1,9 @@
-def REGISTRY = 'mcr.microsoft.com'
 def IMAGE_TAG = 'playwright:v1.65.1-noble'
 
 pipeline {
     agent {
         docker {
-            image "${REGISTRY}/${IMAGE_TAG}"
+            image "${env.REGISTRY}/${IMAGE_TAG}"
             args '--init --ipc=host -u root'
         }
     }
@@ -23,8 +22,10 @@ pipeline {
     }
 
     environment {
+        REGISTRY = 'mcr.microsoft.com'
         CI = 'true'
         TEST_ENV = "${params.ENVIRONMENT}"
+        ORANGEHRM = credentials('orangehrm-credentials')
     }
 
     stages {
@@ -44,7 +45,7 @@ pipeline {
             }
         }
 
-         stage('Type Check') {
+        stage('Type Check') {
             steps {
                 sh 'npx tsc --noEmit'
             }
