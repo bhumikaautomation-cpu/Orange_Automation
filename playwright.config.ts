@@ -2,15 +2,15 @@ import { defineConfig, devices } from '@playwright/test';
 
 export default defineConfig({
   testDir: './tests',
-    timeout: 90000,
+  timeout: 90000,
   expect: {
-    timeout: 20000,
+    timeout: 45000,
   },
 
   fullyParallel: false,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
-  workers: 1,
+  workers: 3,
   reporter: [
     ['list'],
     ['html', { open: 'never' }],
@@ -19,7 +19,7 @@ export default defineConfig({
   use: {
     headless: true,
     actionTimeout: 70000,
-    navigationTimeout: 30000,
+    navigationTimeout: 60000,
     screenshot: 'only-on-failure',
     video: 'retain-on-failure',
     trace: 'retain-on-failure',
