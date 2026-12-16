@@ -3,6 +3,7 @@ import { LoginPage } from '../pages/LoginPage';
 import { DashboardPage } from '../pages/DashboardPage';
 import { AdminUsersPage } from '../pages/AdminUserPage';
 import { JobCategoriesPage } from '../pages/JobCategoriesPage';
+import { JobTitlesPage } from '../pages/JobTitlesPage';
 
 let sharedPage: Page;
 
@@ -12,6 +13,9 @@ type FrameworkFixtures = {
   jobPage: JobCategoriesPage;
   newCategory: string;
   newCategories: string[];
+  jobTitlesPage: JobTitlesPage;
+  newJobTitle: string;
+  newJobTitles: string[];
 };
 
 export const test = playwrightTest.extend<FrameworkFixtures>({
@@ -60,6 +64,37 @@ export const test = playwrightTest.extend<FrameworkFixtures>({
     } finally {
       for (const name of categories) {
         await jobPage.deleteCategory(name);
+      }
+    }
+  },
+
+  jobTitlesPage: async ({}, use) => {
+    const jobTitlesPage = new JobTitlesPage(sharedPage);
+    await jobTitlesPage.openPage();
+    await use(jobTitlesPage);
+  },
+
+  newJobTitle: async ({ jobTitlesPage }, use) => {
+    let title: string | undefined;
+    try {
+      title = await jobTitlesPage.createJobTitle();
+      await use(title);
+    } finally {
+      if (title) {
+        await jobTitlesPage.deleteJobTitle(title);
+      }
+    }
+  },
+
+  newJobTitles: async ({ jobTitlesPage }, use) => {
+    const titles: string[] = [];
+    try {
+      titles.push(await jobTitlesPage.createJobTitle());
+      titles.push(await jobTitlesPage.createJobTitle());
+      await use(titles);
+    } finally {
+      for (const title of titles) {
+        await jobTitlesPage.deleteJobTitle(title);
       }
     }
   },

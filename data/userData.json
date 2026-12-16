@@ -32,6 +32,11 @@
     "passwordSpaces": "Your password should not contain spaces",
     "passwordMismatch": "Passwords do not match",
     "max50Chars": "Should not exceed 50 characters",
-    "duplicateJobCategory": "Already exists"
+    "max100Chars": "Should not exceed 100 characters",
+    "max400Chars": "Should not exceed 400 characters",
+    "attachmentSizeExceeded": "Attachment Size Exceeded",
+    "fileTypeNotAllowed": "File type not allowed",
+    "duplicateJobCategory": "Already exists",
+    "duplicateJobTitle": "Already exists"
   }
 }

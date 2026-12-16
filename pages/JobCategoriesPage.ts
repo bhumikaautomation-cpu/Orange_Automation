@@ -1,6 +1,5 @@
 import { Page } from '@playwright/test';
 import { CommonPage } from './CommonPage';
-import { AssertUtils } from '../utils/AssertUtils';
 
 export class JobCategoriesPage extends CommonPage {
   jobMenu = this.page.locator('header').getByText('Job', { exact: true });
@@ -64,35 +63,27 @@ export class JobCategoriesPage extends CommonPage {
 
   async deleteCategory(name: string) {
     await this.openPage();
-    if ((await this.rowByText(name).count()) > 0) {
-      await this.clickElement(this.deleteIcon(name));
-      await this.clickConfirmDelete();
-    }
+    await this.deleteRecord(name);
   }
 
   async cancelDelete(name: string) {
     await this.openPage();
-    await this.clickElement(this.deleteIcon(name));
-    await this.clickCancelDelete();
+    await this.cancelDeleteRecord(name);
   }
 
   async deleteMultiple(names: string[]) {
     await this.openPage();
-    for (const name of names) {
-      await this.selectRowCheckbox(name);
-    }
-    await this.clickElement(this.buttonByName('Delete Selected'));
-    await this.clickConfirmDelete();
+    await this.deleteMultipleRecords(names);
   }
 
   async verifyExists(name: string) {
     await this.openPage();
-    await AssertUtils.verifyVisible(this.rowByText(name));
+    await this.verifyRecordExists(name);
   }
 
   async verifyNotExists(name: string) {
     await this.openPage();
-    await this.waitUtils.waitUntilHidden(this.rowByText(name));
+    await this.verifyRecordNotExists(name);
   }
 
   async verifyRequiredError() {

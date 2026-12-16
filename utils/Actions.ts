@@ -2,6 +2,12 @@ import { Page, Locator } from '@playwright/test';
 import userData from '../data/userData.json';
 import { WaitUtils } from './waitUtils';
 
+export type UploadFilePayload = {
+  name: string;
+  mimeType: string;
+  buffer: Buffer;
+};
+
 export class Actions {
   page: Page;
   waitUtils: WaitUtils;
@@ -34,7 +40,11 @@ export class Actions {
     await locator.fill(text);
   }
 
-    getTestData() {
+  async uploadFile(locator: Locator, file: UploadFilePayload) {
+    await locator.setInputFiles(file);
+  }
+
+  getTestData() {
     return {
       ...userData,
       credentials: {

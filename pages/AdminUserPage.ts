@@ -1,15 +1,9 @@
 import { Page } from '@playwright/test';
 import { CommonPage } from './CommonPage';
-import { AssertUtils, SortOrder } from '../utils/AssertUtils';
+import { AssertUtils } from '../utils/AssertUtils';
 
 export class AdminUsersPage extends CommonPage {
   searchUsernameInput = this.inputByLabel('Username');
-
-  usernameColumnHeader = this.table.locator('.oxd-table-header-cell', { hasText: 'Username' });
-  usernameSortIcon = this.usernameColumnHeader.locator('.oxd-table-header-sort-icon');
-  sortDropdownMenu = this.table.locator('.oxd-table-header-sort-dropdown.--active');
-  sortOrderOption = (order: SortOrder) => this.sortDropdownMenu.getByText(order, { exact: true });
-
   userRoleDropdownOption = (role: string) =>
     this.page.getByRole('option', { name: role, exact: true });
   userStatusDropdownOption = (status: string) =>
@@ -19,7 +13,6 @@ export class AdminUsersPage extends CommonPage {
     .filter({ hasNotText: /Searching|No Records Found/ });
   employeeOptionByName = (employeeName: string) =>
     this.page.getByRole('option', { name: employeeName, exact: true });
-
   employeeNameInput = this.inputByLabel('Employee Name');
   usernameInput = this.inputByLabel('Username');
   passwordInput = this.inputByLabel('Password');
@@ -51,24 +44,24 @@ export class AdminUsersPage extends CommonPage {
     await this.clickElement(this.userRoleDropdownOption(role));
   }
 
-  async selectEmployeeName(searchLetter = 'e') {
+      async selectEmployeeName(searchLetter = 'e') {
     await this.enterText(this.employeeNameInput, searchLetter);
     await this.waitUtils.waitForNonEmptyList(this.employeeDropdownOptions);
 
     const optionTexts = await this.employeeDropdownOptions.allTextContents();
-    let selectedEmployee = optionTexts[0].trim();
+    const cleanOptions = optionTexts.filter((text) => text === text.trim());
+    let selectedEmployee = cleanOptions[0];
 
-    for (const text of optionTexts) {
-      const cleanText = text.trim();
-      if (optionTexts.indexOf(text) === optionTexts.lastIndexOf(text)) {
-        selectedEmployee = cleanText;
+    for (const text of cleanOptions) {
+      if (cleanOptions.indexOf(text) === cleanOptions.lastIndexOf(text)) {
+        selectedEmployee = text;
         break;
       }
     }
 
-    const matchingOption = this.employeeOptionByName(selectedEmployee);
-    await this.clickElement(matchingOption);
+    await this.clickElement(this.employeeOptionByName(selectedEmployee));
     await this.waitUtils.waitForInputValue(this.employeeNameInput, selectedEmployee);
+    await this.waitUtils.waitUntilHidden(this.errorMessageByLabel('Employee Name'));
   }
 
   async enterEmployeeNameText(text: string) {
@@ -98,19 +91,6 @@ export class AdminUsersPage extends CommonPage {
 
   async clickEditIcon(username: string) {
     await this.clickElement(this.editIcon(username));
-    await this.waitUtils.waitUntilHidden(this.loadingSpinner);
-  }
-
-  async clickDeleteIcon(username: string) {
-    await this.clickElement(this.deleteIcon(username));
-  }
-
-  async clickSortIcon() {
-    await this.clickElement(this.usernameSortIcon);
-  }
-
-  async selectSortOrder(order: SortOrder) {
-    await this.clickElement(this.sortOrderOption(order));
     await this.waitUtils.waitUntilHidden(this.loadingSpinner);
   }
 
@@ -177,33 +157,24 @@ export class AdminUsersPage extends CommonPage {
 
   async confirmDeleteUser(username: string) {
     await this.searchByUsername(username);
-    if ((await this.rowByText(username).count()) > 0) {
-      await this.clickDeleteIcon(username);
-      await this.clickConfirmDelete();
-    }
+    await this.deleteRecord(username);
   }
 
   async cancelDeleteUser(username: string) {
     await this.searchByUsername(username);
-    await this.clickDeleteIcon(username);
-    await this.clickCancelDelete();
+    await this.cancelDeleteRecord(username);
   }
 
   async verifyDuplicateUsernameError(existingUsername: string) {
     const { messages } = this.getTestData();
-    await this.enterUsername(existingUsername);
-    await this.clickSaveButton();
-    await this.verifyFieldValidationError('Username', messages.duplicateUsername);
-    await this.clickCancelButton();
+    await this.verifyDuplicateFieldError('Username', existingUsername, messages.duplicateUsername);
   }
 
   async verifyPasswordMismatchError() {
     const { messages } = this.getTestData();
     await this.enterPassword(this.createDynamicPassword());
     await this.enterConfirmPassword(this.createDynamicPassword());
-    await this.clickSaveButton();
-    await this.verifyFieldValidationError('Confirm Password', messages.passwordMismatch);
-    await this.clickCancelButton();
+    await this.verifyFieldErrorAndCancel('Confirm Password', messages.passwordMismatch);
   }
 
   async verifyAllMandatoryFieldErrors() {
@@ -220,10 +191,8 @@ export class AdminUsersPage extends CommonPage {
 
   async verifyUserExistsInTable(username: string, role: string, status: string) {
     await this.searchByUsername(username);
-    const row = this.rowByText(username);
-    await AssertUtils.verifyVisible(row);
-    await AssertUtils.verifyContainsText(row, role);
-    await AssertUtils.verifyContainsText(row, status);
+    await this.verifyRecordExists(username, role);
+    await this.verifyRecordExists(username, status);
   }
 
   async verifyUserNotInTable(username: string) {
@@ -231,37 +200,7 @@ export class AdminUsersPage extends CommonPage {
     await AssertUtils.verifyVisible(this.noRecordsMessage);
   }
 
-  async getAllTableUsernames() {
-    await this.waitForTableReady();
-    const headers = await this.tableHeaders.allInnerTexts();
-    const usernameIndex = headers.findIndex((text) => text.trim().startsWith('Username'));
-    if (usernameIndex === -1) {
-      throw new Error('Column "Username" not found in table headers');
-    }
-
-    const rows = await this.tableRows.all();
-    const usernames: string[] = [];
-    for (const row of rows) {
-      const cells = await this.rowCells(row).allInnerTexts();
-      const value = cells[usernameIndex]?.trim();
-      if (value) usernames.push(value);
-    }
-    return usernames;
-  }
-
   async verifyUsernameSorting(firstUser: string, secondUser: string) {
-    const defaultList = await this.getAllTableUsernames();
-    AssertUtils.verifyListContains(defaultList, firstUser);
-    AssertUtils.verifyListContains(defaultList, secondUser);
-
-    const isAscending = defaultList.indexOf(firstUser) < defaultList.indexOf(secondUser);
-    const nextOrder: SortOrder = isAscending ? 'Descending' : 'Ascending';
-
-    await this.clickSortIcon();
-    await this.selectSortOrder(nextOrder);
-
-    const sortedList = await this.getAllTableUsernames();
-    const isNowAscending = sortedList.indexOf(firstUser) < sortedList.indexOf(secondUser);
-    AssertUtils.verifyBooleanEquals(isNowAscending, !isAscending);
+    await this.verifyColumnSorting('Username', firstUser, secondUser);
   }
 }
