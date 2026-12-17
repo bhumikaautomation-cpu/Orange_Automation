@@ -88,4 +88,48 @@ test.describe('OrangeHRM Admin - Job Categories Suite', () => {
     await jobPage.verifyNotExists(first);
     await jobPage.verifyNotExists(second);
   });
+    // --- 6 Net-New Test Cases from Screenshot ---
+
+  test('TC14 - Validate Heading of Job Categories page', async ({ jobPage }) => {
+    await jobPage.verifyPageHeading('Job Categories');
+  });
+
+  test('TC15 - Validate Add Job Category page title and basic form UI/text', async ({ jobPage }) => {
+    await jobPage.clickAddButton();
+    await jobPage.verifyAddFormUI();
+    await jobPage.clickCancelButton();
+  });
+
+  test('TC16 - Validate Edit Job Category page title, form UI/text, and Save button enabled by default', async ({ jobPage, newCategory }) => {
+    await jobPage.openEdit(newCategory);
+    await jobPage.verifyEditFormUI();
+    await jobPage.clickCancelButton();
+  });
+
+  test('TC17 - Cancel while adding category and verify record count and table entry remain unchanged', async ({ jobPage }) => {
+    const initialCount = await jobPage.getTableRowCount();
+    const initialCategories = await jobPage.getAllCellTextsInColumn(1);
+
+    const unsavedName = await jobPage.cancelAddCategory();
+
+    await jobPage.verifyTableUnchanged(initialCount, initialCategories);
+    await jobPage.verifyNotExists(unsavedName);
+  });
+
+  test('TC18 - Cancel while editing category and verify record count and table entry remain unchanged', async ({ jobPage, newCategory }) => {
+    const initialCount = await jobPage.getTableRowCount();
+    const initialCategories = await jobPage.getAllCellTextsInColumn(1);
+
+    const unsavedName = await jobPage.cancelEdit(newCategory);
+
+    await jobPage.verifyTableUnchanged(initialCount, initialCategories);
+    await jobPage.verifyExists(newCategory);
+    await jobPage.verifyNotExists(unsavedName);
+  });
+
+  test('TC19 - Validate Delete confirmation modal UI', async ({ jobPage, newCategory }) => {
+    await jobPage.openDeleteModal(newCategory);
+    await jobPage.verifyDeleteModalUI();
+    await jobPage.closeDeleteModalWithX();
+  });
 });

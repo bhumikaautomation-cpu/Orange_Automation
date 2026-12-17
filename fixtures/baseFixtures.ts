@@ -15,8 +15,11 @@ type FrameworkFixtures = {
 };
 
 export const test = playwrightTest.extend<FrameworkFixtures>({
-  adminUsersPage: async ({}, use) => {
+  adminUsersPage: async ({ }, use) => {
     const adminUsersPage = new AdminUsersPage(sharedPage);
+    if (await adminUsersPage.confirmDialog.isVisible()) {
+      await adminUsersPage.clickCancelDelete();
+    }
     await adminUsersPage.openUsersPage();
     await use(adminUsersPage);
   },
@@ -33,8 +36,14 @@ export const test = playwrightTest.extend<FrameworkFixtures>({
     }
   },
 
-  jobPage: async ({}, use) => {
+  jobPage: async ({ }, use) => {
     const jobPage = new JobCategoriesPage(sharedPage);
+    if (await jobPage.confirmDialog.isVisible()) {
+      await jobPage.clickCancelDelete();
+    }
+    if (await jobPage.buttonByName('Cancel').isVisible()) {
+      await jobPage.clickCancelButton();
+    }
     await jobPage.openPage();
     await use(jobPage);
   },

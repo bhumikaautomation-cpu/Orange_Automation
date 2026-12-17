@@ -24,11 +24,33 @@ export class JobCategoriesPage extends CommonPage {
   }
 
   createDynamicName() {
-    return `QAJobCategory@${this.generateRandomText()}`;
+    return `BtestJobCategory@${this.generateRandomText()}`;
   }
 
   async enterName(name: string) {
     await this.enterText(this.nameInput, name);
+  }
+
+  async verifyPageHeading(expectedTitle: string) {
+    await AssertUtils.verifyExactText(this.pageHeading, expectedTitle);
+  }
+
+  async verifyFormUI(expectedHeading: string) {
+    await AssertUtils.verifyExactText(this.pageHeading, expectedHeading);
+    await AssertUtils.verifyVisible(this.fieldLabel('Name'));
+    await AssertUtils.verifyVisible(this.nameInput);
+    await AssertUtils.verifyVisible(this.requiredHint);
+    await AssertUtils.verifyVisible(this.buttonByName('Cancel'));
+    await AssertUtils.verifyVisible(this.buttonByName('Save'));
+    await AssertUtils.verifyEnabled(this.buttonByName('Save'));
+  }
+
+  async verifyAddFormUI() {
+    await this.verifyFormUI('Add Job Category');
+  }
+
+  async verifyEditFormUI() {
+    await this.verifyFormUI('Edit Job Category');
   }
 
   async createCategory(name = this.createDynamicName()) {
@@ -54,12 +76,25 @@ export class JobCategoriesPage extends CommonPage {
     return newName;
   }
 
+  async cancelAddCategory(unsavedName = this.createDynamicName()) {
+    await this.openPage();
+    await this.clickAddButton();
+    await this.enterName(unsavedName);
+    await this.clickCancelButton();
+    return unsavedName;
+  }
+
   async cancelEdit(oldName: string) {
     const unsavedName = this.createDynamicName();
     await this.openEdit(oldName);
     await this.enterName(unsavedName);
     await this.clickCancelButton();
     return unsavedName;
+  }
+
+  async openDeleteModal(name: string) {
+    await this.openPage();
+    await this.clickElement(this.deleteIcon(name));
   }
 
   async deleteCategory(name: string) {
@@ -71,8 +106,7 @@ export class JobCategoriesPage extends CommonPage {
   }
 
   async cancelDelete(name: string) {
-    await this.openPage();
-    await this.clickElement(this.deleteIcon(name));
+    await this.openDeleteModal(name);
     await this.clickCancelDelete();
   }
 
@@ -95,6 +129,15 @@ export class JobCategoriesPage extends CommonPage {
     await this.waitUtils.waitUntilHidden(this.rowByText(name));
   }
 
+  async verifyTableUnchanged(expectedCount: number, expectedCategories: string[]) {
+    await AssertUtils.verifyCount(this.tableRows, expectedCount);
+    const currentCategories = await this.getAllCellTextsInColumn(1);
+    AssertUtils.verifyBooleanEquals(
+      JSON.stringify(currentCategories) === JSON.stringify(expectedCategories),
+      true
+    );
+  }
+
   async verifyRequiredError() {
     const { messages } = this.getTestData();
     await this.clickSaveButton();
@@ -104,7 +147,7 @@ export class JobCategoriesPage extends CommonPage {
 
   async verifyMaxLengthError() {
     const { messages } = this.getTestData();
-    await this.enterName(`QAJobCategory@${'a'.repeat(40)}`);
+    await this.enterName(`Btest-JobCategory@${'a'.repeat(40)}`);
     await this.clickSaveButton();
     await this.verifyFieldValidationError('Name', messages.max50Chars);
     await this.clickCancelButton();

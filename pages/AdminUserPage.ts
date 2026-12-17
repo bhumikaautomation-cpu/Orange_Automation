@@ -5,11 +5,10 @@ import { AssertUtils, SortOrder } from '../utils/AssertUtils';
 export class AdminUsersPage extends CommonPage {
   searchUsernameInput = this.inputByLabel('Username');
 
-  usernameColumnHeader = this.table.locator('.oxd-table-header-cell', { hasText: 'Username' });
-  usernameSortIcon = this.usernameColumnHeader.locator('.oxd-table-header-sort-icon');
-  sortDropdownMenu = this.table.locator('.oxd-table-header-sort-dropdown.--active');
-  sortOrderOption = (order: SortOrder) => this.sortDropdownMenu.getByText(order, { exact: true });
-
+  usernameHeader = this.tableHeaders.filter({ hasText: 'Username' });
+  usernameSortIcon = this.usernameHeader.locator('.oxd-table-header-sort-icon');
+  sortOrderOption = (order: SortOrder) =>
+    this.usernameHeader.locator('li').getByText(order, { exact: true });
   userRoleDropdownOption = (role: string) =>
     this.page.getByRole('option', { name: role, exact: true });
   userStatusDropdownOption = (status: string) =>
@@ -24,7 +23,9 @@ export class AdminUsersPage extends CommonPage {
   usernameInput = this.inputByLabel('Username');
   passwordInput = this.inputByLabel('Password');
   confirmPasswordInput = this.inputByLabel('Confirm Password');
-  changePasswordCheckbox = this.page.locator('.oxd-checkbox-input');
+  changePasswordCheckbox = this.fieldGroup('Change Password ?').locator(
+    'label:has(input[type="checkbox"])'
+  );
 
   constructor(page: Page) {
     super(page);

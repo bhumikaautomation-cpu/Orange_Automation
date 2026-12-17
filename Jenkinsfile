@@ -1,9 +1,10 @@
+def REGISTRY = 'mcr.microsoft.com'
 def IMAGE_TAG = 'playwright:v1.65.1-noble'
 
 pipeline {
     agent {
         docker {
-            image "${env.REGISTRY}/${IMAGE_TAG}"
+            image "${REGISTRY}/${IMAGE_TAG}"
             args '--init --ipc=host -u root'
         }
     }
@@ -20,12 +21,12 @@ pipeline {
         timestamps()
         ansiColor('xterm')
     }
-
-    environment {
-        REGISTRY = 'mcr.microsoft.com'
+   
+        environment {
         CI = 'true'
         TEST_ENV = "${params.ENVIRONMENT}"
         ORANGEHRM = credentials('orangehrm-credentials')
+        ORANGEHRM_LOGIN_URL = credentials('orangehrm-login-url')
     }
 
     stages {

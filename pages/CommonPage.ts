@@ -16,29 +16,43 @@ export class CommonPage extends Actions {
   dashboard = new DashboardPage(this.page);
   loadingSpinner = this.page.locator('.oxd-loading-spinner');
 
-  formFieldGroup = (label: string) =>
-    this.page.locator('.oxd-input-group').filter({
+    // Form locators
+  form = this.page.locator('form');
+  pageHeading = this.page.locator('h6:not(header h6)');
+  fieldLabel = (label: string) => this.form.locator('label').getByText(label, { exact: true });
+  requiredHint = this.form.getByText('* Required', { exact: true });
+  fieldGroup = (label: string) =>
+    this.form.locator('.oxd-input-group').filter({
       has: this.page.locator('label').getByText(label, { exact: true }),
     });
-  inputByLabel = (label: string) => this.formFieldGroup(label).locator('input');
-  dropdownByLabel = (label: string) => this.formFieldGroup(label).locator('.oxd-select-text');
-  errorMessageByLabel = (label: string) =>
-    this.formFieldGroup(label).locator('.oxd-input-field-error-message');
+  inputByLabel = (label: string) => this.fieldGroup(label).locator('input');
+  dropdownByLabel = (label: string) => this.fieldGroup(label).locator('[tabindex="0"]');
+  errorMessageByLabel = (label: string) => this.fieldGroup(label).locator('span');
   buttonByName = (name: ButtonName) => this.page.getByRole('button', { name });
 
-  table = this.page.locator('.oxd-table');
-  tableHeaders = this.table.locator('[role="columnheader"]');
-  tableRows = this.table.locator('.oxd-table-body .oxd-table-card');
-  rowCells = (row: Locator) => row.locator('[role="cell"]');
+  // Table locators
+  table = this.page.getByRole('table');
+  tableHeaders = this.table.getByRole('columnheader');
+  tableRows = this.table.getByRole('row').filter({ has: this.page.getByRole('cell') });
+  rowCells = (row: Locator) => row.getByRole('cell');
   rowByText = (text: string) =>
-    this.tableRows.filter({
-      has: this.page.locator('[role="cell"]').getByText(text, { exact: true }),
-    });
-  rowCheckbox = (text: string) => this.rowByText(text).locator('.oxd-checkbox-input');
-  rowCheckboxInput = (text: string) => this.rowByText(text).locator('input[type="checkbox"]');
-  editIcon = (text: string) => this.rowByText(text).locator('.bi-pencil-fill');
-  deleteIcon = (text: string) => this.rowByText(text).locator('.bi-trash');
+    this.tableRows.filter({ has: this.page.getByRole('cell').getByText(text, { exact: true }) });
+  rowCheckbox = (text: string) => this.rowByText(text).locator('label');
+  rowCheckboxInput = (text: string) => this.rowByText(text).getByRole('checkbox');
+  deleteIcon = (text: string) => this.rowByText(text).locator('button:has(i.bi-trash)');
+  editIcon = (text: string) => this.rowByText(text).locator('button:has(i.bi-pencil-fill)');
   noRecordsMessage = this.page.locator('span').getByText('No Records Found', { exact: true });
+
+  // Delete Confirmation Modal locators
+  confirmDialog = this.page.getByRole('dialog');
+  confirmDialogHeading = this.confirmDialog.getByText('Are you Sure?', { exact: true });
+  confirmDialogBody = this.confirmDialog.getByText(
+    'The selected record will be permanently deleted. Are you sure you want to continue?',
+    { exact: true }
+  );
+  confirmDialogCloseButton = this.confirmDialog.getByRole('button', { name: '×', exact: true });
+  confirmDialogCancelButton = this.confirmDialog.getByRole('button', { name: 'No, Cancel' });
+  confirmDialogDeleteButton = this.confirmDialog.getByRole('button', { name: 'Yes, Delete' });
 
   constructor(page: Page) {
     super(page);
@@ -47,6 +61,22 @@ export class CommonPage extends Actions {
   async waitForTableReady() {
     await this.waitUtils.waitUntilHidden(this.loadingSpinner);
     await this.waitUtils.waitUntilVisible(this.table);
+  }
+
+  async getTableRowCount() {
+    await this.waitForTableReady();
+    return await this.tableRows.count();
+  }
+
+  async getAllCellTextsInColumn(columnIndex = 1) {
+    await this.waitForTableReady();
+    const rows = await this.tableRows.all();
+    const values: string[] = [];
+    for (const row of rows) {
+      const cells = await this.rowCells(row).allInnerTexts();
+      values.push(cells[columnIndex].trim());
+    }
+    return values;
   }
 
   async selectRowCheckbox(text: string) {
@@ -74,12 +104,27 @@ export class CommonPage extends Actions {
   }
 
   async clickConfirmDelete() {
-    await this.clickElement(this.buttonByName('Yes, Delete'));
+    await this.clickElement(this.confirmDialogDeleteButton);
     await this.waitForTableReady();
   }
 
   async clickCancelDelete() {
-    await this.clickElement(this.buttonByName('No, Cancel'));
+    await this.clickElement(this.confirmDialogCancelButton);
+    await this.waitUtils.waitUntilHidden(this.confirmDialog);
+  }
+
+  async closeDeleteModalWithX() {
+    await this.clickElement(this.confirmDialogCloseButton);
+    await this.waitUtils.waitUntilHidden(this.confirmDialog);
+  }
+
+  async verifyDeleteModalUI() {
+    await AssertUtils.verifyVisible(this.confirmDialog);
+    await AssertUtils.verifyVisible(this.confirmDialogHeading);
+    await AssertUtils.verifyVisible(this.confirmDialogBody);
+    await AssertUtils.verifyVisible(this.confirmDialogCancelButton);
+    await AssertUtils.verifyVisible(this.confirmDialogDeleteButton);
+    await AssertUtils.verifyVisible(this.confirmDialogCloseButton);
   }
 
   async verifyFieldValidationError(fieldLabel: string, expectedMessage: string) {
