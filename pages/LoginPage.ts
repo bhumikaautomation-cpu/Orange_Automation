@@ -5,9 +5,10 @@ import { DashboardPage } from './DashboardPage';
 
 export class LoginPage extends Actions {
   dashboardPage = new DashboardPage(this.page);
-  usernameInput = this.page.locator('input[name="username"]');
-  passwordInput = this.page.locator('input[name="password"]');
-  loginButton = this.page.locator('button[type="submit"]');
+  loginForm = this.page.locator('form');
+  usernameInput = this.loginForm.getByPlaceholder('Username');
+  passwordInput = this.loginForm.getByPlaceholder('Password');
+  loginButton = this.loginForm.getByRole('button', { name: 'Login', exact: true });
 
   constructor(page: Page) {
     super(page);

@@ -29,12 +29,17 @@ export class Actions {
 
   async enterText(locator: Locator, text: string) {
     await this.waitUtils.waitUntilVisible(locator);
-    await locator.click();
-    await locator.clear();
     await locator.fill(text);
   }
 
   getTestData() {
-    return userData;
+    return {
+      ...userData,
+      loginUrl: process.env[userData.loginUrl] || '',
+      credentials: {
+        username: process.env[userData.credentials.username] || '',
+        password: process.env[userData.credentials.password] || '',
+      },
+    };
   }
 }
