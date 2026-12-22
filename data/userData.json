@@ -4,23 +4,135 @@
     "username": "ORANGEHRM_USR",
     "password": "ORANGEHRM_PSW"
   },
-  "roles": {
-    "admin": "Admin",
-    "ess": "ESS"
+  "urls": {
+    "login": "/auth/login",
+    "dashboard": "/dashboard/index",
+    "admin": "/admin/",
+    "brokenLink": "/admin/brokenLinkTest"
   },
-  "statuses": {
-    "enabled": "Enabled",
-    "disabled": "Disabled"
+  "statusCodes": {
+    "notFound": 404
+  },
+  "pages": {
+    "users": {
+      "path": "/admin/viewSystemUsers",
+      "menu": "User Management",
+      "menuItem": "Users"
+    },
+    "jobCategories": {
+      "path": "/admin/jobCategory",
+      "menu": "Job",
+      "menuItem": "Job Categories"
+    }
+  },
+  "menus": {
+    "admin": "Admin"
+  },
+  "headings": {
+    "dashboard": "Dashboard",
+    "jobCategories": "Job Categories"
+  },
+  "forms": {
+    "addUser": {
+      "heading": "Add User",
+      "fields": [
+        "userRole",
+        "employeeName",
+        "status",
+        "username",
+        "password",
+        "confirmPassword"
+      ]
+    },
+    "editUser": {
+      "heading": "Edit User",
+      "fields": ["userRole", "employeeName", "status", "username"]
+    },
+    "addJobCategory": {
+      "heading": "Add Job Category",
+      "fields": ["name"]
+    },
+    "editJobCategory": {
+      "heading": "Edit Job Category",
+      "fields": ["name"]
+    }
+  },
+  "buttons": {
+    "login": "Login",
+    "search": "Search",
+    "reset": "Reset",
+    "add": "Add",
+    "save": "Save",
+    "cancel": "Cancel",
+    "confirmDelete": "Yes, Delete",
+    "cancelDelete": "No, Cancel",
+    "deleteSelected": "Delete Selected",
+    "closeDialog": "×"
+  },
+  "fields": {
+    "userRole": "User Role",
+    "employeeName": "Employee Name",
+    "status": "Status",
+    "username": "Username",
+    "password": "Password",
+    "confirmPassword": "Confirm Password",
+    "changePassword": "Change Password ?",
+    "name": "Name"
+  },
+  "columns": {
+    "username": "Username",
+    "jobCategory": "Job Category"
+  },
+  "dialog": {
+    "heading": "Are you Sure?",
+    "body": "The selected record will be permanently deleted. Are you sure you want to continue?"
+  },
+  "userDetails": {
+    "created": {
+      "role": "ESS",
+      "status": "Enabled"
+    },
+    "edited": {
+      "role": "Admin",
+      "status": "Disabled"
+    }
+  },
+  "sortOrders": {
+    "ascending": "Ascending",
+    "descending": "Descending"
   },
   "requiredFields": [
-    "User Role",
-    "Employee Name",
-    "Status",
-    "Username",
-    "Password"
+    "userRole",
+    "employeeName",
+    "status",
+    "username",
+    "password"
   ],
+  "prefixes": {
+    "username": "btest@",
+    "password": "Pass@",
+    "jobCategory": "BtestJobCategory@"
+  },
+  "userSuffixes": {
+    "first": "123",
+    "second": "aaa"
+  },
+  "limits": {
+    "usernameMin": 5,
+    "usernameMax": 40,
+    "passwordMin": 7,
+    "passwordMax": 64,
+    "categoryMax": 50
+  },
+  "inputs": {
+    "employeeSearch": "e",
+    "dropdownDefault": "-- Select --"
+  },
   "messages": {
     "required": "Required",
+    "requiredHint": "* Required",
+    "noRecords": "No Records Found",
+    "autocompleteSkip": ["Searching", "No Records Found"],
     "invalidEmployee": "Invalid",
     "shortUsername": "Should be at least 5 characters",
     "longUsername": "Should not exceed 40 characters",
@@ -31,7 +143,7 @@
     "missingNumber": "Your password must contain minimum 1 number",
     "passwordSpaces": "Your password should not contain spaces",
     "passwordMismatch": "Passwords do not match",
-    "max50Chars": "Should not exceed 50 characters",
+    "longCategoryName": "Should not exceed 50 characters",
     "duplicateJobCategory": "Already exists"
   }
 }

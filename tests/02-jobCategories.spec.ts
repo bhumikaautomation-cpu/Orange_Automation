@@ -1,135 +1,233 @@
-import { test } from '../fixtures/baseFixtures';
+import { test } from "../fixtures/baseFixtures";
 
-test.describe('OrangeHRM Admin - Job Categories Suite', () => {
-  test('TC01 - Validate mandatory Name error on Add form', async ({ jobPage }) => {
-    await jobPage.clickAddButton();
-    await jobPage.verifyRequiredError();
+test.describe("OrangeHRM Admin - Job Categories Suite", () => {
+  test("TC01 - Validate mandatory Name error on Add form", async ({
+    jobCategoriesPage,
+  }) => {
+    const { messages } = jobCategoriesPage.getTestData();
+    await jobCategoriesPage.clickAddButton();
+    await jobCategoriesPage.verifyFieldError("name", "", messages.required);
   });
 
-  test('TC02 - Validate whitespace-only Name error on Add form', async ({ jobPage }) => {
-    await jobPage.clickAddButton();
-    await jobPage.enterName('     ');
-    await jobPage.verifyRequiredError();
+  test("TC02 - Validate whitespace-only Name error on Add form", async ({
+    jobCategoriesPage,
+  }) => {
+    const { messages } = jobCategoriesPage.getTestData();
+    await jobCategoriesPage.clickAddButton();
+    await jobCategoriesPage.verifyFieldError(
+      "name",
+      "     ",
+      messages.required,
+    );
   });
 
-  test('TC03 - Validate max 50 characters error on Add form', async ({ jobPage }) => {
-    await jobPage.clickAddButton();
-    await jobPage.verifyMaxLengthError();
+  test("TC03 - Validate maximum length error on Add form", async ({
+    jobCategoriesPage,
+  }) => {
+    const { messages, prefixes, limits } = jobCategoriesPage.getTestData();
+    await jobCategoriesPage.clickAddButton();
+    await jobCategoriesPage.verifyFieldError(
+      "name",
+      jobCategoriesPage.createTextWithLength(
+        prefixes.jobCategory,
+        limits.categoryMax + 1,
+      ),
+      messages.longCategoryName,
+    );
   });
 
-  test('TC04 - Validate duplicate Name error on Add form', async ({ jobPage, newCategory }) => {
-    await jobPage.clickAddButton();
-    await jobPage.verifyDuplicateError(newCategory);
+  test("TC04 - Validate duplicate Name error on Add form", async ({
+    jobCategoriesPage,
+    newCategory,
+  }) => {
+    const { messages } = jobCategoriesPage.getTestData();
+    await jobCategoriesPage.clickAddButton();
+    await jobCategoriesPage.verifyFieldError(
+      "name",
+      newCategory,
+      messages.duplicateJobCategory,
+    );
   });
 
-  test('TC05 - Validate case-insensitive duplicate Name error on Add form', async ({ jobPage, newCategory }) => {
-    await jobPage.clickAddButton();
-    await jobPage.verifyDuplicateError(newCategory.toUpperCase());
+  test("TC05 - Validate case-insensitive duplicate Name error on Add form", async ({
+    jobCategoriesPage,
+    newCategory,
+  }) => {
+    const { messages } = jobCategoriesPage.getTestData();
+    await jobCategoriesPage.clickAddButton();
+    await jobCategoriesPage.verifyFieldError(
+      "name",
+      newCategory.toUpperCase(),
+      messages.duplicateJobCategory,
+    );
   });
 
-  test('TC06 - Add new Job Category and verify in list', async ({ jobPage, newCategory }) => {
-    await jobPage.verifyExists(newCategory);
+  test("TC06 - Add new Job Category and verify in list", async ({
+    jobCategoriesPage,
+    newCategory,
+  }) => {
+    await jobCategoriesPage.verifyCategoryExistsInTable(newCategory);
   });
 
-  test('TC07 - Edit newly created Job Category and verify in list', async ({ jobPage }) => {
+  test("TC07 - Edit newly created Job Category and verify in list", async ({
+    jobCategoriesPage,
+  }) => {
     let activeName: string | undefined;
     try {
-      const oldName = await jobPage.createCategory();
-      activeName = oldName;
-      const updatedName = await jobPage.editCategory(oldName);
-      activeName = updatedName;
-      await jobPage.verifyExists(updatedName);
+      activeName = await jobCategoriesPage.createCategory();
+      activeName = await jobCategoriesPage.editCategory(activeName);
+      await jobCategoriesPage.verifyCategoryExistsInTable(activeName);
     } finally {
       if (activeName) {
-        await jobPage.deleteCategory(activeName);
+        await jobCategoriesPage.deleteCategory(activeName);
       }
     }
   });
 
-  test('TC08 - Cancel edit keeps original Job Category name', async ({ jobPage, newCategory }) => {
-    const unsavedName = await jobPage.cancelEdit(newCategory);
-    await jobPage.verifyExists(newCategory);
-    await jobPage.verifyNotExists(unsavedName);
+  test("TC08 - Cancel edit keeps original Job Category name", async ({
+    jobCategoriesPage,
+    newCategory,
+  }) => {
+    const unsavedName = await jobCategoriesPage.cancelEditCategory(newCategory);
+    await jobCategoriesPage.verifyCategoryExistsInTable(newCategory);
+    await jobCategoriesPage.verifyCategoryNotInTable(unsavedName);
   });
 
-  test('TC09 - Validate mandatory Name error on Edit form', async ({ jobPage, newCategory }) => {
-    await jobPage.openEdit(newCategory);
-    await jobPage.enterName('');
-    await jobPage.verifyRequiredError();
+  test("TC09 - Validate mandatory Name error on Edit form", async ({
+    jobCategoriesPage,
+    newCategory,
+  }) => {
+    const { messages } = jobCategoriesPage.getTestData();
+    await jobCategoriesPage.openEditCategoryForm(newCategory);
+    await jobCategoriesPage.verifyFieldError("name", "", messages.required);
   });
 
-  test('TC10 - Validate duplicate Name error on Edit form', async ({ jobPage, newCategory }) => {
-    let existingName: string | undefined;
-    try {
-      existingName = await jobPage.createCategory();
-      await jobPage.openEdit(newCategory);
-      await jobPage.verifyDuplicateError(existingName);
-    } finally {
-      if (existingName) {
-        await jobPage.deleteCategory(existingName);
-      }
-    }
+  test("TC10 - Validate duplicate Name error on Edit form", async ({
+    jobCategoriesPage,
+    newCategories,
+  }) => {
+    const { messages } = jobCategoriesPage.getTestData();
+    const [firstCategory, secondCategory] = newCategories;
+    await jobCategoriesPage.openEditCategoryForm(secondCategory);
+    await jobCategoriesPage.verifyFieldError(
+      "name",
+      firstCategory,
+      messages.duplicateJobCategory,
+    );
   });
 
-  test('TC11 - Delete newly created Job Category and verify removed', async ({ jobPage }) => {
-    const name = await jobPage.createCategory();
-    await jobPage.deleteCategory(name);
-    await jobPage.verifyNotExists(name);
+  test("TC11 - Delete newly created Job Category and verify removed", async ({
+    jobCategoriesPage,
+    newCategory,
+  }) => {
+    await jobCategoriesPage.deleteCategory(newCategory);
+    await jobCategoriesPage.verifyCategoryNotInTable(newCategory);
   });
 
-  test('TC12 - Cancel delete keeps newly created Job Category', async ({ jobPage, newCategory }) => {
-    await jobPage.cancelDelete(newCategory);
-    await jobPage.verifyExists(newCategory);
+  test("TC12 - Cancel delete keeps newly created Job Category", async ({
+    jobCategoriesPage,
+    newCategory,
+  }) => {
+    await jobCategoriesPage.cancelDeleteCategory(newCategory);
+    await jobCategoriesPage.verifyCategoryExistsInTable(newCategory);
   });
 
-  test('TC13 - Delete multiple Job Categories and verify removed', async ({ jobPage, newCategories }) => {
-    const [first, second] = newCategories;
-    await jobPage.deleteMultiple([first, second]);
-    await jobPage.verifyNotExists(first);
-    await jobPage.verifyNotExists(second);
-  });
-    // --- 6 Net-New Test Cases from Screenshot ---
-
-  test('TC14 - Validate Heading of Job Categories page', async ({ jobPage }) => {
-    await jobPage.verifyPageHeading('Job Categories');
+  test("TC13 - Delete multiple Job Categories and verify removed", async ({
+    jobCategoriesPage,
+    newCategories,
+  }) => {
+    const [firstCategory, secondCategory] = newCategories;
+    await jobCategoriesPage.deleteMultipleCategories(newCategories);
+    await jobCategoriesPage.verifyCategoryNotInTable(firstCategory);
+    await jobCategoriesPage.verifyCategoryNotInTable(secondCategory);
   });
 
-  test('TC15 - Validate Add Job Category page title and basic form UI/text', async ({ jobPage }) => {
-    await jobPage.clickAddButton();
-    await jobPage.verifyAddFormUI();
-    await jobPage.clickCancelButton();
+  test("TC14 - Validate Heading of Job Categories page", async ({
+    jobCategoriesPage,
+  }) => {
+    const { headings } = jobCategoriesPage.getTestData();
+    await jobCategoriesPage.verifyPageHeading(headings.jobCategories);
   });
 
-  test('TC16 - Validate Edit Job Category page title, form UI/text, and Save button enabled by default', async ({ jobPage, newCategory }) => {
-    await jobPage.openEdit(newCategory);
-    await jobPage.verifyEditFormUI();
-    await jobPage.clickCancelButton();
+  test("TC15 - Validate Add Job Category page title and basic form UI/text", async ({
+    jobCategoriesPage,
+  }) => {
+    await jobCategoriesPage.clickAddButton();
+    await jobCategoriesPage.verifyFormUI("addJobCategory");
   });
 
-  test('TC17 - Cancel while adding category and verify record count and table entry remain unchanged', async ({ jobPage }) => {
-    const initialCount = await jobPage.getTableRowCount();
-    const initialCategories = await jobPage.getAllCellTextsInColumn(1);
-
-    const unsavedName = await jobPage.cancelAddCategory();
-
-    await jobPage.verifyTableUnchanged(initialCount, initialCategories);
-    await jobPage.verifyNotExists(unsavedName);
+  test("TC16 - Validate Edit Job Category page title, form UI/text, and Save button enabled by default", async ({
+    jobCategoriesPage,
+    newCategory,
+  }) => {
+    await jobCategoriesPage.openEditCategoryForm(newCategory);
+    await jobCategoriesPage.verifyFormUI("editJobCategory");
   });
 
-  test('TC18 - Cancel while editing category and verify record count and table entry remain unchanged', async ({ jobPage, newCategory }) => {
-    const initialCount = await jobPage.getTableRowCount();
-    const initialCategories = await jobPage.getAllCellTextsInColumn(1);
+  test("TC17 - Cancel while adding category and verify record count and table entry remain unchanged", async ({
+    jobCategoriesPage,
+  }) => {
+    const initialCount = await jobCategoriesPage.getTableRowCount();
+    const initialCategories =
+      await jobCategoriesPage.getColumnValues("jobCategory");
 
-    const unsavedName = await jobPage.cancelEdit(newCategory);
+    const unsavedName = await jobCategoriesPage.cancelAddCategory();
 
-    await jobPage.verifyTableUnchanged(initialCount, initialCategories);
-    await jobPage.verifyExists(newCategory);
-    await jobPage.verifyNotExists(unsavedName);
+    await jobCategoriesPage.verifyTableUnchanged(
+      "jobCategory",
+      initialCount,
+      initialCategories,
+    );
+    await jobCategoriesPage.verifyCategoryNotInTable(unsavedName);
   });
 
-  test('TC19 - Validate Delete confirmation modal UI', async ({ jobPage, newCategory }) => {
-    await jobPage.openDeleteModal(newCategory);
-    await jobPage.verifyDeleteModalUI();
-    await jobPage.closeDeleteModalWithX();
+  test("TC18 - Cancel while editing category and verify record count and table entry remain unchanged", async ({
+    jobCategoriesPage,
+    newCategory,
+  }) => {
+    const initialCount = await jobCategoriesPage.getTableRowCount();
+    const initialCategories =
+      await jobCategoriesPage.getColumnValues("jobCategory");
+
+    const unsavedName = await jobCategoriesPage.cancelEditCategory(newCategory);
+
+    await jobCategoriesPage.verifyTableUnchanged(
+      "jobCategory",
+      initialCount,
+      initialCategories,
+    );
+    await jobCategoriesPage.verifyCategoryExistsInTable(newCategory);
+    await jobCategoriesPage.verifyCategoryNotInTable(unsavedName);
+  });
+
+  test("TC19 - Validate Delete confirmation modal UI", async ({
+    jobCategoriesPage,
+    newCategory,
+  }) => {
+    await jobCategoriesPage.openDeleteCategoryModal(newCategory);
+    await jobCategoriesPage.verifyDeleteModalUI();
+  });
+
+  test("TC20 - Validate Delete confirmation modal closes with X button", async ({
+    jobCategoriesPage,
+    newCategory,
+  }) => {
+    await jobCategoriesPage.openDeleteCategoryModal(newCategory);
+    await jobCategoriesPage.closeDeleteModalWithX();
+    await jobCategoriesPage.verifyCategoryExistsInTable(newCategory);
+  });
+
+  test("TC21 - Validate Job Categories page opens through Job menu click", async ({
+    jobCategoriesPage,
+  }) => {
+    await jobCategoriesPage.dashboard.openDashboardPage();
+    await jobCategoriesPage.openPageViaMenu("jobCategories");
+  });
+
+  test("TC22 - Validate Job Categories page opens through direct URL without broken links", async ({
+    jobCategoriesPage,
+  }) => {
+    await jobCategoriesPage.dashboard.openDashboardPage();
+    await jobCategoriesPage.openPageByUrl("jobCategories");
   });
 });

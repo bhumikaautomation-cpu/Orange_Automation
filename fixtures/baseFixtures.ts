@@ -1,75 +1,103 @@
-import { test as playwrightTest, Page } from '@playwright/test';
-import { LoginPage } from '../pages/LoginPage';
-import { DashboardPage } from '../pages/DashboardPage';
-import { AdminUsersPage } from '../pages/AdminUserPage';
-import { JobCategoriesPage } from '../pages/JobCategoriesPage';
+import { test as playwrightTest, Page, Browser } from "@playwright/test";
+import { LoginPage } from "../pages/LoginPage";
+import { AdminUsersPage } from "../pages/AdminUsersPage";
+import { JobCategoriesPage } from "../pages/JobCategoriesPage";
 
 let sharedPage: Page;
 
 type FrameworkFixtures = {
   adminUsersPage: AdminUsersPage;
   newUser: string;
-  jobPage: JobCategoriesPage;
+  newUsers: string[];
+  jobCategoriesPage: JobCategoriesPage;
   newCategory: string;
   newCategories: string[];
 };
 
 export const test = playwrightTest.extend<FrameworkFixtures>({
-  adminUsersPage: async ({ }, use) => {
+  browser: [
+    async ({ playwright, headless }, use) => {
+      let browser: Browser;
+      try {
+        browser = await playwright.chromium.launch({
+          channel: "chrome",
+          headless,
+        });
+      } catch {
+        browser = await playwright.firefox.launch({ headless });
+      }
+      await use(browser);
+      await browser.close();
+    },
+    { scope: "worker" },
+  ],
+
+  adminUsersPage: async ({}, use) => {
     const adminUsersPage = new AdminUsersPage(sharedPage);
-    if (await adminUsersPage.confirmDialog.isVisible()) {
-      await adminUsersPage.clickCancelDelete();
-    }
     await adminUsersPage.openUsersPage();
     await use(adminUsersPage);
   },
 
   newUser: async ({ adminUsersPage }, use) => {
-    let username: string | undefined;
+    const created = await adminUsersPage.createUserRecordViaApi();
     try {
-      username = await adminUsersPage.createNewUser();
-      await use(username);
+      await use(created.username);
     } finally {
-      if (username) {
-        await adminUsersPage.confirmDeleteUser(username);
-      }
+      await adminUsersPage.apiDelete("/web/index.php/api/v2/admin/users", [
+        created.id,
+      ]);
     }
   },
 
-  jobPage: async ({ }, use) => {
-    const jobPage = new JobCategoriesPage(sharedPage);
-    if (await jobPage.confirmDialog.isVisible()) {
-      await jobPage.clickCancelDelete();
-    }
-    if (await jobPage.buttonByName('Cancel').isVisible()) {
-      await jobPage.clickCancelButton();
-    }
-    await jobPage.openPage();
-    await use(jobPage);
-  },
-
-  newCategory: async ({ jobPage }, use) => {
-    let categoryName: string | undefined;
+  newUsers: async ({ adminUsersPage }, use) => {
+    const { userSuffixes } = adminUsersPage.getTestData();
+    const sharedUsername = adminUsersPage.generateValue("username");
+    const first = await adminUsersPage.createUserRecordViaApi(
+      `${sharedUsername}_${userSuffixes.first}`,
+    );
+    const second = await adminUsersPage.createUserRecordViaApi(
+      `${sharedUsername}_${userSuffixes.second}`,
+    );
     try {
-      categoryName = await jobPage.createCategory();
-      await use(categoryName);
+      await use([first.username, second.username]);
     } finally {
-      if (categoryName) {
-        await jobPage.deleteCategory(categoryName);
-      }
+      await adminUsersPage.apiDelete("/web/index.php/api/v2/admin/users", [
+        first.id,
+        second.id,
+      ]);
     }
   },
 
-  newCategories: async ({ jobPage }, use) => {
-    const categories: string[] = [];
+  jobCategoriesPage: async ({}, use) => {
+    const jobCategoriesPage = new JobCategoriesPage(sharedPage);
+    await jobCategoriesPage.openJobCategoriesPage();
+    await use(jobCategoriesPage);
+  },
+
+  newCategory: async ({ jobCategoriesPage }, use) => {
+    const created = await jobCategoriesPage.createCategoryRecordViaApi();
+    await sharedPage.reload();
     try {
-      categories.push(await jobPage.createCategory());
-      categories.push(await jobPage.createCategory());
-      await use(categories);
+      await use(created.name);
     } finally {
-      for (const name of categories) {
-        await jobPage.deleteCategory(name);
-      }
+      await jobCategoriesPage.apiDelete(
+        "/web/index.php/api/v2/admin/job-categories",
+        [created.id],
+      );
+    }
+  },
+
+  newCategories: async ({ jobCategoriesPage }, use) => {
+    const first = await jobCategoriesPage.createCategoryRecordViaApi();
+    const second = await jobCategoriesPage.createCategoryRecordViaApi();
+    await sharedPage.reload();
+    try {
+      await use([first.name, second.name]);
+    } finally {
+      await jobCategoriesPage.apiDelete(
+        "/web/index.php/api/v2/admin/job-categories",
+        [first.id, second.id],
+      );
     }
   },
 });
@@ -85,12 +113,3 @@ test.beforeAll(async ({ browser }) => {
     await loginPage.loginToApp(credentials.username, credentials.password);
   }
 });
-
-test.afterAll(async () => {
-  if (sharedPage && !sharedPage.isClosed()) {
-    const dashboardPage = new DashboardPage(sharedPage);
-    await dashboardPage.openDashboardPage();
-  }
-});
-
-export { expect } from '@playwright/test';

@@ -1,4 +1,4 @@
-import { expect, Locator, Page } from '@playwright/test';
+import { expect, Locator, Page } from "@playwright/test";
 
 export class WaitUtils {
   page: Page;
@@ -8,7 +8,7 @@ export class WaitUtils {
   }
 
   async waitForPageLoad() {
-    await this.page.waitForLoadState('load');
+    await this.page.waitForLoadState("domcontentloaded");
   }
 
   async waitForUrlContains(urlPart: string) {
