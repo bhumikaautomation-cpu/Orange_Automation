@@ -1,5 +1,4 @@
 import { Actions } from "../utils/Actions";
-import { AssertUtils } from "../utils/AssertUtils";
 
 export class DashboardPage extends Actions {
   headerTitle = this.findLocator(
@@ -9,12 +8,12 @@ export class DashboardPage extends Actions {
   adminLink = this.findLocator("link", this.getTestData().menus.admin);
 
   async verifyDashboardLoaded() {
-    await AssertUtils.verifyVisible(this.headerTitle);
+    await this.verifyPageLoaded(this.headerTitle);
   }
 
   async openDashboardPage() {
     const { urls } = this.getTestData();
-    if (!this.page.url().includes(urls.dashboard)) {
+    if (!this.waitUtils.hasUrlPart(urls.dashboard)) {
       await this.openPath(urls.dashboard);
       await this.verifyDashboardLoaded();
     }

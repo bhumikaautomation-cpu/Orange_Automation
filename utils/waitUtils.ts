@@ -7,12 +7,20 @@ export class WaitUtils {
     this.page = page;
   }
 
-  async waitForPageLoad() {
+  async waitForDomContentLoaded() {
     await this.page.waitForLoadState("domcontentloaded");
+  }
+
+  async waitForPageLoad() {
+    await this.page.waitForLoadState("load");
   }
 
   async waitForUrlContains(urlPart: string) {
     await expect(this.page).toHaveURL(new RegExp(urlPart));
+  }
+
+  hasUrlPart(urlPart: string) {
+    return this.page.url().includes(urlPart);
   }
 
   async waitUntilVisible(locator: Locator) {
@@ -21,6 +29,10 @@ export class WaitUtils {
 
   async waitUntilHidden(locator: Locator) {
     await expect(locator).toBeHidden();
+  }
+
+  async waitForSpinnerToHide(spinner: Locator) {
+    await expect(spinner).toBeHidden();
   }
 
   async waitUntilEnabled(locator: Locator) {
@@ -37,5 +49,17 @@ export class WaitUtils {
 
   async waitForNonEmptyList(locator: Locator) {
     await expect(locator).not.toHaveCount(0);
+  }
+
+  async waitForValue<T>(getValue: () => Promise<T>, expectedValue: T) {
+    await expect.poll(getValue).toEqual(expectedValue);
+  }
+
+  async isVisibleNow(locator: Locator) {
+    return await locator.isVisible();
+  }
+
+  async getMatchCount(locator: Locator) {
+    return await locator.count();
   }
 }

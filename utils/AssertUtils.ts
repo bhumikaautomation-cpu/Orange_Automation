@@ -28,8 +28,4 @@ export class AssertUtils {
   static verifyBooleanEquals(actual: boolean, expected: boolean) {
     expect(actual).toBe(expected);
   }
-
-  static verifyListEmpty(items: string[]) {
-    expect(items).toEqual([]);
-  }
 }

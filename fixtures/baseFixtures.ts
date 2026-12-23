@@ -1,4 +1,5 @@
 import { test as playwrightTest, Page, Browser } from "@playwright/test";
+import userData from "../data/userData.json";
 import { LoginPage } from "../pages/LoginPage";
 import { AdminUsersPage } from "../pages/AdminUsersPage";
 import { JobCategoriesPage } from "../pages/JobCategoriesPage";
@@ -20,7 +21,7 @@ export const test = playwrightTest.extend<FrameworkFixtures>({
       let browser: Browser;
       try {
         browser = await playwright.chromium.launch({
-          channel: "chrome",
+          channel: userData.browserChannel,
           headless,
         });
       } catch {
@@ -39,32 +40,28 @@ export const test = playwrightTest.extend<FrameworkFixtures>({
   },
 
   newUser: async ({ adminUsersPage }, use) => {
+    const { api } = adminUsersPage.getTestData();
     const created = await adminUsersPage.createUserRecordViaApi();
     try {
       await use(created.username);
     } finally {
-      await adminUsersPage.apiDelete("/web/index.php/api/v2/admin/users", [
-        created.id,
-      ]);
+      await adminUsersPage.apiDelete(api.users, [created.id]);
     }
   },
 
   newUsers: async ({ adminUsersPage }, use) => {
-    const { userSuffixes } = adminUsersPage.getTestData();
+    const { api, inputs, userSuffixes } = adminUsersPage.getTestData();
     const sharedUsername = adminUsersPage.generateValue("username");
     const first = await adminUsersPage.createUserRecordViaApi(
-      `${sharedUsername}_${userSuffixes.first}`,
+      `${sharedUsername}${inputs.usernameSeparator}${userSuffixes.first}`,
     );
     const second = await adminUsersPage.createUserRecordViaApi(
-      `${sharedUsername}_${userSuffixes.second}`,
+      `${sharedUsername}${inputs.usernameSeparator}${userSuffixes.second}`,
     );
     try {
       await use([first.username, second.username]);
     } finally {
-      await adminUsersPage.apiDelete("/web/index.php/api/v2/admin/users", [
-        first.id,
-        second.id,
-      ]);
+      await adminUsersPage.apiDelete(api.users, [first.id, second.id]);
     }
   },
 
@@ -75,29 +72,28 @@ export const test = playwrightTest.extend<FrameworkFixtures>({
   },
 
   newCategory: async ({ jobCategoriesPage }, use) => {
+    const { api } = jobCategoriesPage.getTestData();
     const created = await jobCategoriesPage.createCategoryRecordViaApi();
-    await sharedPage.reload();
+    await jobCategoriesPage.reloadAndWaitForTable();
     try {
       await use(created.name);
     } finally {
-      await jobCategoriesPage.apiDelete(
-        "/web/index.php/api/v2/admin/job-categories",
-        [created.id],
-      );
+      await jobCategoriesPage.apiDelete(api.jobCategories, [created.id]);
     }
   },
 
   newCategories: async ({ jobCategoriesPage }, use) => {
+    const { api } = jobCategoriesPage.getTestData();
     const first = await jobCategoriesPage.createCategoryRecordViaApi();
     const second = await jobCategoriesPage.createCategoryRecordViaApi();
-    await sharedPage.reload();
+    await jobCategoriesPage.reloadAndWaitForTable();
     try {
       await use([first.name, second.name]);
     } finally {
-      await jobCategoriesPage.apiDelete(
-        "/web/index.php/api/v2/admin/job-categories",
-        [first.id, second.id],
-      );
+      await jobCategoriesPage.apiDelete(api.jobCategories, [
+        first.id,
+        second.id,
+      ]);
     }
   },
 });

@@ -29,16 +29,41 @@ export class AdminUsersPage extends CommonPage {
     await this.submitUsernameSearch(username);
   }
 
-  // Shows the full, unfiltered user list (empty username search).
-  async showAllUsers() {
+  async searchSharedUserGroup() {
+    const { inputs, userDetails } = this.getTestData();
+    await this.searchWithFilters(
+      inputs.blank,
+      userDetails.created.role,
+      userDetails.created.status,
+    );
+    await this.sortColumn("username", "ascending");
+  }
+
+  async searchWithFilters(username: string, role?: string, status?: string) {
     await this.openUsersPage();
-    await this.submitUsernameSearch("");
+    if (role) {
+      await this.selectDropdown("userRole", role);
+    }
+    if (status) {
+      await this.selectDropdown("status", status);
+    }
+    await this.submitUsernameSearch(username);
+  }
+
+  async showAllUsers() {
+    const { inputs } = this.getTestData();
+    await this.openUsersPage();
+    await this.submitUsernameSearch(inputs.blank);
   }
 
   async fillUserForm(role: string, status: string, username: string) {
     await this.selectDropdown("userRole", role);
     await this.selectDropdown("status", status);
     await this.enterField("username", username);
+  }
+
+  createExactLengthUsername(length: number, startText: string) {
+    return this.createTextWithLength(startText, length);
   }
 
   async createUser(username = this.generateValue("username")) {
@@ -62,18 +87,14 @@ export class AdminUsersPage extends CommonPage {
 
   async cancelAddUser() {
     const { userDetails } = this.getTestData();
-    const unsavedUsername = this.generateValue("username");
-
     await this.openUsersPage();
-    await this.clickAddButton();
-    await this.fillUserForm(
-      userDetails.created.role,
-      userDetails.created.status,
-      unsavedUsername,
+    return await this.cancelAddRecord("username", (draftUsername) =>
+      this.fillUserForm(
+        userDetails.created.role,
+        userDetails.created.status,
+        draftUsername,
+      ),
     );
-    await this.clickCancelButton();
-
-    return unsavedUsername;
   }
 
   async openEditUserForm(username: string) {
@@ -83,32 +104,34 @@ export class AdminUsersPage extends CommonPage {
 
   async editUser(oldUsername: string) {
     const { userDetails } = this.getTestData();
-    const newUsername = this.generateValue("username");
-
-    await this.openEditUserForm(oldUsername);
-    await this.fillUserForm(
-      userDetails.edited.role,
-      userDetails.edited.status,
-      newUsername,
+    await this.searchByUsername(oldUsername);
+    return await this.editRecord(
+      oldUsername,
+      "username",
+      "username",
+      (newUsername) =>
+        this.fillUserForm(
+          userDetails.edited.role,
+          userDetails.edited.status,
+          newUsername,
+        ),
     );
-    await this.saveAndReturnToList();
-
-    return newUsername;
   }
 
   async cancelEditUser(oldUsername: string) {
     const { userDetails } = this.getTestData();
-    const unsavedUsername = this.generateValue("username");
-
-    await this.openEditUserForm(oldUsername);
-    await this.fillUserForm(
-      userDetails.edited.role,
-      userDetails.edited.status,
-      unsavedUsername,
+    await this.searchByUsername(oldUsername);
+    return await this.cancelEditRecord(
+      oldUsername,
+      "username",
+      "username",
+      (draftUsername) =>
+        this.fillUserForm(
+          userDetails.edited.role,
+          userDetails.edited.status,
+          draftUsername,
+        ),
     );
-    await this.clickCancelButton();
-
-    return unsavedUsername;
   }
 
   async openDeleteUserModal(username: string) {
@@ -122,26 +145,30 @@ export class AdminUsersPage extends CommonPage {
   }
 
   async cancelDeleteUser(username: string) {
-    await this.openDeleteUserModal(username);
-    await this.clickCancelDelete();
+    await this.searchByUsername(username);
+    await this.cancelDeleteRecord(username);
   }
 
   async deleteMultipleUsers(usernames: string[]) {
-    await this.showAllUsers();
+    await this.searchSharedUserGroup();
     await this.deleteMultipleRecords(usernames);
+  }
+
+  async cancelDeleteMultipleUsers(usernames: string[]) {
+    await this.searchSharedUserGroup();
+    await this.cancelDeleteMultipleRecords(usernames);
   }
 
   async verifyUsernameSorting(usernames: string[]) {
     const [firstUser, secondUser] = usernames;
-    await this.showAllUsers();
-    await AssertUtils.verifyVisible(this.rowByText(firstUser));
-    await AssertUtils.verifyVisible(this.rowByText(secondUser));
+    await this.searchSharedUserGroup();
     await this.verifyColumnSorting("username", firstUser, secondUser);
   }
 
   async verifyAllMandatoryFieldErrors() {
-    const { requiredFields, messages } = this.getTestData();
+    const { inputs, requiredFields, messages } = this.getTestData();
     await this.clickAddButton();
+    await this.enterField("password", inputs.blank);
     await this.clickSaveButton();
 
     for (const field of requiredFields) {
@@ -158,7 +185,7 @@ export class AdminUsersPage extends CommonPage {
     details: { role: string; status: string },
   ) {
     const row = this.rowByText(username);
-    await AssertUtils.verifyVisible(row);
+    await this.verifyRecordExists(username);
     await AssertUtils.verifyContainsText(row, details.role);
     await AssertUtils.verifyContainsText(row, details.status);
   }
@@ -180,7 +207,7 @@ export class AdminUsersPage extends CommonPage {
     const { inputs } = this.getTestData();
     await this.waitUtils.waitForInputValue(
       this.fieldByName("input", "username"),
-      "",
+      inputs.blank,
     );
     await AssertUtils.verifyContainsText(
       this.fieldByName("dropdown", "userRole"),

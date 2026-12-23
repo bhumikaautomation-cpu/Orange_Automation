@@ -1,5 +1,6 @@
 {
   "loginUrl": "ORANGEHRM_LOGIN_URL",
+  "browserChannel": "chrome",
   "credentials": {
     "username": "ORANGEHRM_USR",
     "password": "ORANGEHRM_PSW"
@@ -8,10 +9,37 @@
     "login": "/auth/login",
     "dashboard": "/dashboard/index",
     "admin": "/admin/",
-    "brokenLink": "/admin/brokenLinkTest"
+    "brokenLink": "/admin/brokenLinkTest",
+    "viewPhoto": "/pim/viewPhoto/",
+    "browserError": "chrome-error"
+  },
+  "api": {
+    "users": "/web/index.php/api/v2/admin/users",
+    "jobCategories": "/web/index.php/api/v2/admin/job-categories",
+    "employees": "/web/index.php/api/v2/pim/employees?limit=1"
   },
   "statusCodes": {
-    "notFound": 404
+    "notFound": 404,
+    "serverError": 500
+  },
+  "selectors": {
+    "fieldGroup": "form .oxd-input-group:has(> div > label)",
+    "fieldLabel": "label",
+    "formLabel": "form label",
+    "input": "input",
+    "dropdown": ".oxd-select-text",
+    "checkbox": "label:has(input[type=\"checkbox\"])",
+    "error": "span.oxd-input-field-error-message",
+    "textSpan": "span",
+    "spinner": ".oxd-loading-spinner",
+    "pageHeading": "h6:not(header h6)",
+    "tableCell": "[role=\"cell\"]",
+    "checkboxInput": "input[type=\"checkbox\"]",
+    "firstButton": "div > button:first-child",
+    "lastButton": "div > button:last-child",
+    "sortIcon": ".oxd-table-header-sort-icon",
+    "sortOptionItem": "li",
+    "button": "button"
   },
   "pages": {
     "users": {
@@ -28,6 +56,7 @@
   "menus": {
     "admin": "Admin"
   },
+  "menuBarName": "Topbar Menu",
   "headings": {
     "dashboard": "Dashboard",
     "jobCategories": "Job Categories"
@@ -90,7 +119,9 @@
   "userDetails": {
     "created": {
       "role": "ESS",
-      "status": "Enabled"
+      "status": "Enabled",
+      "roleId": 2,
+      "isEnabled": true
     },
     "edited": {
       "role": "Admin",
@@ -126,12 +157,23 @@
   },
   "inputs": {
     "employeeSearch": "e",
-    "dropdownDefault": "-- Select --"
+    "dropdownDefault": "-- Select --",
+    "blank": "",
+    "whitespace": "     ",
+    "invalidEmployeePrefix": "invalid_",
+    "shortUsernameStart": "a",
+    "shortPasswordStart": "a1",
+    "passwordWithoutNumber": "Pass@abcdef",
+    "passwordWithSpacePrefix": "Pass@ ",
+    "padCharacter": "a",
+    "passwordNumberSuffix": "1",
+    "usernameSeparator": "_"
   },
   "messages": {
     "required": "Required",
     "requiredHint": "* Required",
     "noRecords": "No Records Found",
+    "recordsFoundPattern": "\\(\\d+\\)\\s+Records?\\s+Found",
     "autocompleteSkip": ["Searching", "No Records Found"],
     "invalidEmployee": "Invalid",
     "shortUsername": "Should be at least 5 characters",

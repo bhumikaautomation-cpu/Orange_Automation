@@ -1,21 +1,17 @@
 import { CommonPage } from "./CommonPage";
-import { AssertUtils } from "../utils/AssertUtils";
 
 export class JobCategoriesPage extends CommonPage {
   async openJobCategoriesPage() {
     await this.openPageByUrl("jobCategories");
   }
 
-  async submitCategory(name: string) {
-    await this.enterField("name", name);
-    await this.saveAndReturnToList();
+  createExactLengthCategory(length: number) {
+    return this.createTextWithLength(this.generateValue("jobCategory"), length);
   }
 
   async createCategory(name = this.generateValue("jobCategory")) {
     await this.openJobCategoriesPage();
-    await this.clickAddButton();
-    await this.submitCategory(name);
-    return name;
+    return await this.addRecord("name", name);
   }
 
   async openEditCategoryForm(name: string) {
@@ -24,27 +20,27 @@ export class JobCategoriesPage extends CommonPage {
   }
 
   async editCategory(oldName: string) {
-    const newName = this.generateValue("jobCategory");
-    await this.openEditCategoryForm(oldName);
-    await this.submitCategory(newName);
-    return newName;
+    await this.openJobCategoriesPage();
+    return await this.editRecord(oldName, "name", "jobCategory", (newName) =>
+      this.enterField("name", newName),
+    );
   }
 
   async cancelAddCategory() {
-    const unsavedName = this.generateValue("jobCategory");
     await this.openJobCategoriesPage();
-    await this.clickAddButton();
-    await this.enterField("name", unsavedName);
-    await this.clickCancelButton();
-    return unsavedName;
+    return await this.cancelAddRecord("jobCategory", (draftName) =>
+      this.enterField("name", draftName),
+    );
   }
 
   async cancelEditCategory(oldName: string) {
-    const unsavedName = this.generateValue("jobCategory");
-    await this.openEditCategoryForm(oldName);
-    await this.enterField("name", unsavedName);
-    await this.clickCancelButton();
-    return unsavedName;
+    await this.openJobCategoriesPage();
+    return await this.cancelEditRecord(
+      oldName,
+      "name",
+      "jobCategory",
+      (draftName) => this.enterField("name", draftName),
+    );
   }
 
   async openDeleteCategoryModal(name: string) {
@@ -58,8 +54,8 @@ export class JobCategoriesPage extends CommonPage {
   }
 
   async cancelDeleteCategory(name: string) {
-    await this.openDeleteCategoryModal(name);
-    await this.clickCancelDelete();
+    await this.openJobCategoriesPage();
+    await this.cancelDeleteRecord(name);
   }
 
   async deleteMultipleCategories(names: string[]) {
@@ -67,13 +63,18 @@ export class JobCategoriesPage extends CommonPage {
     await this.deleteMultipleRecords(names);
   }
 
+  async cancelDeleteMultipleCategories(names: string[]) {
+    await this.openJobCategoriesPage();
+    await this.cancelDeleteMultipleRecords(names);
+  }
+
   async verifyCategoryExistsInTable(name: string) {
     await this.openJobCategoriesPage();
-    await AssertUtils.verifyVisible(this.rowByText(name));
+    await this.verifyRecordExists(name);
   }
 
   async verifyCategoryNotInTable(name: string) {
     await this.openJobCategoriesPage();
-    await this.waitUtils.waitUntilHidden(this.rowByText(name));
+    await this.verifyRecordNotExists(name);
   }
 }

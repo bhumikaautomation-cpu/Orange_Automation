@@ -1,4 +1,4 @@
-import { Page, Locator, Request, Response } from "@playwright/test";
+import { Page, Locator } from "@playwright/test";
 import userData from "../data/userData.json";
 import { WaitUtils } from "./waitUtils";
 
@@ -10,11 +10,7 @@ export type PageName = keyof typeof userData.pages;
 export type PrefixName = keyof typeof userData.prefixes;
 export type SortOrderName = keyof typeof userData.sortOrders;
 export type FieldLocatorType =
-  | "label"
-  | "input"
-  | "dropdown"
-  | "checkbox"
-  | "error";
+  "label" | "input" | "dropdown" | "checkbox" | "error";
 export type LocatorType =
   | FieldLocatorType
   | "button"
@@ -24,33 +20,18 @@ export type LocatorType =
   | "option"
   | "text"
   | "placeholder"
-  | "headerTitle";
+  | "headerTitle"
+  | "spinner"
+  | "pageHeading"
+  | "table"
+  | "tableHeaders"
+  | "tableRows"
+  | "dialog"
+  | "patternText";
 
 export class Actions {
   page: Page;
   waitUtils: WaitUtils;
-  pageErrors: string[] = [];
-  siteOrigin = "";
-
-  captureFailedResponse = (response: Response) => {
-    if (
-      response.url().startsWith(this.siteOrigin) &&
-      response.status() >= 400 &&
-      !response.url().includes("/pim/viewPhoto/")
-    ) {
-      this.pageErrors.push(`HTTP ${response.status()}: ${response.url()}`);
-    }
-  };
-
-  captureFailedRequest = (request: Request) => {
-    const reason = request.failure()?.errorText || "";
-    if (
-      request.url().startsWith(this.siteOrigin) &&
-      !reason.includes("ABORTED")
-    ) {
-      this.pageErrors.push(`Request failed (${reason}): ${request.url()}`);
-    }
-  };
 
   constructor(page: Page) {
     this.page = page;
@@ -58,34 +39,53 @@ export class Actions {
   }
 
   findLocator(type: LocatorType, name: string): Locator {
-    const fieldGroup = this.page.locator("form .oxd-input-group").filter({
-      has: this.page.locator("label").getByText(name, { exact: true }),
+    const { selectors } = userData;
+    const fieldGroup = this.page.locator(selectors.fieldGroup).filter({
+      has: this.page
+        .locator(selectors.fieldLabel)
+        .getByText(name, { exact: true }),
     });
 
-    const locators: Record<LocatorType, Locator> = {
-      button: this.page.getByRole("button", { name, exact: true }),
-      link: this.page.getByRole("link", { name, exact: true }),
-      menu: this.page.locator("header").getByText(name, { exact: true }),
-      menuitem: this.page.getByRole("menuitem", { name, exact: true }),
-      option: this.page.getByRole("option", { name, exact: true }),
-      text: this.page.getByText(name, { exact: true }),
-      placeholder: this.page.getByPlaceholder(name, { exact: true }),
-      headerTitle: this.page
-        .locator("header")
-        .getByRole("heading", { name, exact: true }),
-      label: this.page.locator("form label").getByText(name, { exact: true }),
-      input: fieldGroup.locator("input"),
-      dropdown: fieldGroup.locator('[tabindex="0"]'),
-      checkbox: fieldGroup.locator('label:has(input[type="checkbox"])'),
-      error: fieldGroup.locator("span"),
+    const locators: Record<LocatorType, () => Locator> = {
+      button: () => this.page.getByRole("button", { name, exact: true }),
+      link: () => this.page.getByRole("link", { name, exact: true }),
+      menu: () =>
+        this.page
+          .getByRole("navigation", { name: userData.menuBarName })
+          .getByText(name, { exact: true }),
+      menuitem: () => this.page.getByRole("menuitem", { name, exact: true }),
+      option: () => this.page.getByRole("option", { name, exact: true }),
+      text: () => this.page.getByText(name, { exact: true }),
+      placeholder: () => this.page.getByPlaceholder(name, { exact: true }),
+      headerTitle: () =>
+        this.page.locator("header").getByRole("heading", { name, exact: true }),
+      label: () =>
+        this.page.locator(selectors.formLabel).getByText(name, { exact: true }),
+      input: () => fieldGroup.locator(selectors.input),
+      dropdown: () => fieldGroup.locator(selectors.dropdown),
+      checkbox: () => fieldGroup.locator(selectors.checkbox),
+      error: () => fieldGroup.locator(selectors.error),
+      spinner: () => this.page.locator(selectors.spinner),
+      pageHeading: () => this.page.locator(selectors.pageHeading),
+      table: () => this.page.getByRole("table"),
+      tableHeaders: () =>
+        this.page.getByRole("table").getByRole("columnheader"),
+      tableRows: () =>
+        this.page
+          .getByRole("table")
+          .getByRole("row")
+          .filter({ has: this.page.getByRole("cell") }),
+      dialog: () => this.page.getByRole("dialog"),
+      patternText: () => this.page.getByText(new RegExp(name)),
     };
-    return locators[type];
+
+    return locators[type]();
   }
 
   generateRandomText() {
-    const letters = Math.random().toString(36).substring(2, 6);
-    const numbers = Math.floor(10 + Math.random() * 90);
-    return `${letters}${numbers}`;
+    const letters = Math.random().toString(36).slice(2, 6);
+    const digits = String(Date.now()).slice(-2);
+    return `${letters}${digits}`;
   }
 
   createDynamicText(prefix: string) {
@@ -97,27 +97,23 @@ export class Actions {
   }
 
   createTextWithLength(startText: string, length: number) {
-    return startText.padEnd(length, "a");
-  }
-
-  getCommonPrefix(values: string[]) {
-    let prefix = values[0];
-    for (const value of values) {
-      while (!value.startsWith(prefix)) {
-        prefix = prefix.slice(0, -1);
-      }
-    }
-    return prefix;
+    return startText
+      .padEnd(length, userData.inputs.padCharacter)
+      .slice(0, length);
   }
 
   async openUrl(url: string) {
     let response = await this.page
       .goto(url, { waitUntil: "commit" })
       .catch(() => null);
-    if (!response || response.status() >= 500) {
+    if (
+      !response ||
+      response.status() >= userData.statusCodes.serverError ||
+      this.waitUtils.hasUrlPart(userData.urls.browserError)
+    ) {
       response = await this.page.goto(url, { waitUntil: "commit" });
     }
-    await this.waitUtils.waitForPageLoad();
+    await this.waitUtils.waitForDomContentLoaded();
     return response;
   }
 
@@ -125,16 +121,8 @@ export class Actions {
     return await this.openUrl(`${this.getTestData().baseUrl}${path}`);
   }
 
-  startErrorCapture() {
-    this.pageErrors = [];
-    this.siteOrigin = new URL(this.getTestData().baseUrl).origin;
-    this.page.on("response", this.captureFailedResponse);
-    this.page.on("requestfailed", this.captureFailedRequest);
-  }
-
-  stopErrorCapture() {
-    this.page.off("response", this.captureFailedResponse);
-    this.page.off("requestfailed", this.captureFailedRequest);
+  async verifyPageLoaded(locator: Locator) {
+    await this.waitUtils.waitUntilVisible(locator);
   }
 
   async clickElement(locator: Locator) {
@@ -147,6 +135,36 @@ export class Actions {
     await locator.clear();
     await locator.click();
     await locator.fill(text);
+  }
+
+  apiUrl(endpoint: string) {
+    return `${new URL(this.page.url()).origin}${endpoint}`;
+  }
+
+  async apiGet<T = any>(endpoint: string): Promise<T> {
+    const res = await this.page.request.get(this.apiUrl(endpoint));
+    return await res.json();
+  }
+
+  async apiPost<T = any>(
+    endpoint: string,
+    data: Record<string, any>,
+  ): Promise<T> {
+    const res = await this.page.request.post(this.apiUrl(endpoint), { data });
+    return await res.json();
+  }
+
+  async apiDelete(endpoint: string, ids: (number | undefined)[]) {
+    const validIds = ids.filter((id): id is number => typeof id === "number");
+    if (!validIds.length) return;
+    await this.page.request.delete(this.apiUrl(endpoint), {
+      data: { ids: validIds },
+    });
+  }
+
+  async getResponseStatus(url: string) {
+    const response = await this.page.request.get(url);
+    return response.status();
   }
 
   getTestData() {

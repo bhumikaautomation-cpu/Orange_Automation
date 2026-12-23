@@ -6,11 +6,10 @@ export default defineConfig({
   expect: {
     timeout: 20000,
   },
-
-  fullyParallel: false,
+  fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
-  workers: 4,
+  workers: process.env.WORKERS ? Number(process.env.WORKERS) : 4,
   reporter: [
     ["list"],
     ["html", { open: "never" }],
@@ -21,8 +20,6 @@ export default defineConfig({
     actionTimeout: 70000,
     navigationTimeout: 30000,
     screenshot: "only-on-failure",
-    // Recording video and trace for every test slows the run down.
-    // Now they are only recorded when a failed test is retried.
     video: "on-first-retry",
     trace: "on-first-retry",
   },

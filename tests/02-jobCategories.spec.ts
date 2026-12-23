@@ -4,19 +4,23 @@ test.describe("OrangeHRM Admin - Job Categories Suite", () => {
   test("TC01 - Validate mandatory Name error on Add form", async ({
     jobCategoriesPage,
   }) => {
-    const { messages } = jobCategoriesPage.getTestData();
+    const { inputs, messages } = jobCategoriesPage.getTestData();
     await jobCategoriesPage.clickAddButton();
-    await jobCategoriesPage.verifyFieldError("name", "", messages.required);
+    await jobCategoriesPage.verifyFieldError(
+      "name",
+      inputs.blank,
+      messages.required,
+    );
   });
 
   test("TC02 - Validate whitespace-only Name error on Add form", async ({
     jobCategoriesPage,
   }) => {
-    const { messages } = jobCategoriesPage.getTestData();
+    const { inputs, messages } = jobCategoriesPage.getTestData();
     await jobCategoriesPage.clickAddButton();
     await jobCategoriesPage.verifyFieldError(
       "name",
-      "     ",
+      inputs.whitespace,
       messages.required,
     );
   });
@@ -71,17 +75,10 @@ test.describe("OrangeHRM Admin - Job Categories Suite", () => {
 
   test("TC07 - Edit newly created Job Category and verify in list", async ({
     jobCategoriesPage,
+    newCategory,
   }) => {
-    let activeName: string | undefined;
-    try {
-      activeName = await jobCategoriesPage.createCategory();
-      activeName = await jobCategoriesPage.editCategory(activeName);
-      await jobCategoriesPage.verifyCategoryExistsInTable(activeName);
-    } finally {
-      if (activeName) {
-        await jobCategoriesPage.deleteCategory(activeName);
-      }
-    }
+    const editedName = await jobCategoriesPage.editCategory(newCategory);
+    await jobCategoriesPage.verifyCategoryExistsInTable(editedName);
   });
 
   test("TC08 - Cancel edit keeps original Job Category name", async ({
@@ -97,9 +94,13 @@ test.describe("OrangeHRM Admin - Job Categories Suite", () => {
     jobCategoriesPage,
     newCategory,
   }) => {
-    const { messages } = jobCategoriesPage.getTestData();
+    const { inputs, messages } = jobCategoriesPage.getTestData();
     await jobCategoriesPage.openEditCategoryForm(newCategory);
-    await jobCategoriesPage.verifyFieldError("name", "", messages.required);
+    await jobCategoriesPage.verifyFieldError(
+      "name",
+      inputs.blank,
+      messages.required,
+    );
   });
 
   test("TC10 - Validate duplicate Name error on Edit form", async ({
@@ -167,16 +168,14 @@ test.describe("OrangeHRM Admin - Job Categories Suite", () => {
   test("TC17 - Cancel while adding category and verify record count and table entry remain unchanged", async ({
     jobCategoriesPage,
   }) => {
-    const initialCount = await jobCategoriesPage.getTableRowCount();
-    const initialCategories =
-      await jobCategoriesPage.getColumnValues("jobCategory");
-
+    const snapshot =
+      await jobCategoriesPage.captureTableSnapshot("jobCategory");
     const unsavedName = await jobCategoriesPage.cancelAddCategory();
 
     await jobCategoriesPage.verifyTableUnchanged(
       "jobCategory",
-      initialCount,
-      initialCategories,
+      "jobCategory",
+      snapshot.values,
     );
     await jobCategoriesPage.verifyCategoryNotInTable(unsavedName);
   });
@@ -185,16 +184,14 @@ test.describe("OrangeHRM Admin - Job Categories Suite", () => {
     jobCategoriesPage,
     newCategory,
   }) => {
-    const initialCount = await jobCategoriesPage.getTableRowCount();
-    const initialCategories =
-      await jobCategoriesPage.getColumnValues("jobCategory");
-
+    const snapshot =
+      await jobCategoriesPage.captureTableSnapshot("jobCategory");
     const unsavedName = await jobCategoriesPage.cancelEditCategory(newCategory);
 
     await jobCategoriesPage.verifyTableUnchanged(
       "jobCategory",
-      initialCount,
-      initialCategories,
+      "jobCategory",
+      snapshot.values,
     );
     await jobCategoriesPage.verifyCategoryExistsInTable(newCategory);
     await jobCategoriesPage.verifyCategoryNotInTable(unsavedName);
@@ -229,5 +226,65 @@ test.describe("OrangeHRM Admin - Job Categories Suite", () => {
   }) => {
     await jobCategoriesPage.dashboard.openDashboardPage();
     await jobCategoriesPage.openPageByUrl("jobCategories");
+  });
+
+  test("TC23 - Validate maximum length error on Edit form", async ({
+    jobCategoriesPage,
+    newCategory,
+  }) => {
+    const { messages, prefixes, limits } = jobCategoriesPage.getTestData();
+    await jobCategoriesPage.openEditCategoryForm(newCategory);
+    await jobCategoriesPage.verifyFieldError(
+      "name",
+      jobCategoriesPage.createTextWithLength(
+        prefixes.jobCategory,
+        limits.categoryMax + 1,
+      ),
+      messages.longCategoryName,
+    );
+  });
+
+  test("TC24 - Validate whitespace-only Name error on Edit form", async ({
+    jobCategoriesPage,
+    newCategory,
+  }) => {
+    const { inputs, messages } = jobCategoriesPage.getTestData();
+    await jobCategoriesPage.openEditCategoryForm(newCategory);
+    await jobCategoriesPage.verifyFieldError(
+      "name",
+      inputs.whitespace,
+      messages.required,
+    );
+  });
+
+  test("TC25 - Add Job Category with exactly 50 characters and verify in list", async ({
+    jobCategoriesPage,
+  }) => {
+    const { limits } = jobCategoriesPage.getTestData();
+    const exactName = jobCategoriesPage.createExactLengthCategory(
+      limits.categoryMax,
+    );
+    try {
+      await jobCategoriesPage.createCategory(exactName);
+      await jobCategoriesPage.verifyCategoryExistsInTable(exactName);
+    } finally {
+      await jobCategoriesPage.deleteCategory(exactName);
+    }
+  });
+
+  test("TC26 - Cancel delete multiple keeps Job Categories in list", async ({
+    jobCategoriesPage,
+    newCategories,
+  }) => {
+    const [firstCategory, secondCategory] = newCategories;
+    await jobCategoriesPage.cancelDeleteMultipleCategories(newCategories);
+    await jobCategoriesPage.verifyCategoryExistsInTable(firstCategory);
+    await jobCategoriesPage.verifyCategoryExistsInTable(secondCategory);
+  });
+
+  test("TC27 - Validate Records Found count matches table rows", async ({
+    jobCategoriesPage,
+  }) => {
+    await jobCategoriesPage.verifyRecordsFoundCount();
   });
 });
