@@ -13,7 +13,7 @@ import { AssertUtils } from "../utils/AssertUtils";
 import { DashboardPage } from "./DashboardPage";
 
 export class CommonPage extends Actions {
-  private static cachedEmpNumber?: number;
+  private static cachedEmployeeNumber?: number;
 
   dashboard = new DashboardPage(this.page);
   loadingSpinner = this.findLocator("spinner", "");
@@ -22,19 +22,21 @@ export class CommonPage extends Actions {
     "text",
     this.getTestData().messages.requiredHint,
   );
-  buttonByName = (name: ButtonName) =>
+  buttonByName = (buttonKey: ButtonName) =>
     this.findLocator(
       "patternText",
-      `^\\W*${this.getTestData().buttons[name]}\\W*$`,
+      `^\\W*${this.getTestData().buttons[buttonKey]}\\W*$`,
     );
   anyCancelButton = this.buttonByName("cancelDelete").or(
     this.buttonByName("cancel"),
   );
-  fieldByName = (type: FieldLocatorType, name: FieldName) =>
-    this.findLocator(type, this.getTestData().fields[name]);
-  menuByName = (name: string) => this.findLocator("menu", name);
-  menuItemByName = (name: string) => this.findLocator("menuitem", name);
-  optionByName = (name: string) => this.findLocator("option", name);
+  fieldByName = (locatorType: FieldLocatorType, fieldKey: FieldName) =>
+    this.findLocator(locatorType, this.getTestData().fields[fieldKey]);
+  menuByName = (menuLabel: string) => this.findLocator("menu", menuLabel);
+  menuItemByName = (menuItemLabel: string) =>
+    this.findLocator("menuitem", menuItemLabel);
+  optionByName = (optionLabel: string) =>
+    this.findLocator("option", optionLabel);
   autocompleteOptions = this.findLocator("option", "").filter({
     hasNotText: new RegExp(
       this.getTestData().messages.autocompleteSkip.join("|"),
@@ -43,20 +45,20 @@ export class CommonPage extends Actions {
   table = this.findLocator("table", "");
   tableHeaders = this.findLocator("tableHeaders", "");
   tableRows = this.findLocator("tableRows", "");
-  rowByText = (text: string) =>
+  rowByText = (cellText: string) =>
     this.tableRows.filter({
-      has: this.page
-        .locator(this.getTestData().selectors.tableCell)
-        .getByText(text, { exact: true }),
+      has: this.findLocator("text", cellText),
     });
-  rowCheckbox = (text: string) =>
-    this.rowByText(text).locator(this.getTestData().selectors.fieldLabel);
-  rowCheckboxInput = (text: string) =>
-    this.rowByText(text).locator(this.getTestData().selectors.checkboxInput);
-  deleteIcon = (text: string) =>
-    this.rowByText(text).locator(this.getTestData().selectors.firstButton);
-  editIcon = (text: string) =>
-    this.rowByText(text).locator(this.getTestData().selectors.lastButton);
+  rowCheckbox = (cellText: string) =>
+    this.rowByText(cellText).locator(this.getTestData().selectors.fieldLabel);
+  rowCheckboxInput = (cellText: string) =>
+    this.rowByText(cellText).locator(
+      this.getTestData().selectors.checkboxInput,
+    );
+  deleteIcon = (cellText: string) =>
+    this.rowByText(cellText).locator(this.getTestData().selectors.firstButton);
+  editIcon = (cellText: string) =>
+    this.rowByText(cellText).locator(this.getTestData().selectors.lastButton);
   noRecordsMessage = this.page
     .locator(this.getTestData().selectors.textSpan)
     .getByText(this.getTestData().messages.noRecords, { exact: true });
@@ -64,14 +66,16 @@ export class CommonPage extends Actions {
     "patternText",
     this.getTestData().messages.recordsFoundPattern,
   );
-  columnHeader = (column: ColumnName) =>
-    this.tableHeaders.filter({ hasText: this.getTestData().columns[column] });
-  sortIcon = (column: ColumnName) =>
-    this.columnHeader(column).locator(this.getTestData().selectors.sortIcon);
-  sortOption = (column: ColumnName, order: SortOrderName) =>
-    this.columnHeader(column)
+  columnHeader = (columnKey: ColumnName) =>
+    this.tableHeaders.filter({
+      hasText: this.getTestData().columns[columnKey],
+    });
+  sortIcon = (columnKey: ColumnName) =>
+    this.columnHeader(columnKey).locator(this.getTestData().selectors.sortIcon);
+  sortOption = (columnKey: ColumnName, sortOrderKey: SortOrderName) =>
+    this.columnHeader(columnKey)
       .locator(this.getTestData().selectors.sortOptionItem)
-      .getByText(this.getTestData().sortOrders[order], { exact: true });
+      .getByText(this.getTestData().sortOrders[sortOrderKey], { exact: true });
   confirmDialog = this.findLocator("dialog", "");
   confirmDialogHeading = this.findLocator(
     "text",
@@ -84,56 +88,55 @@ export class CommonPage extends Actions {
   confirmDialogCancelButton = this.buttonByName("cancelDelete");
   confirmDialogDeleteButton = this.buttonByName("confirmDelete");
 
-  async createUserRecordViaApi(username = this.generateValue("username")) {
-    const { api, userDetails } = this.getTestData();
-    const password = this.generateValue("password");
+  async createUserRecordViaApi(username = this.generateRandomText("username")) {
+    const testData = this.getTestData();
+    const generatedPassword = this.generateRandomText("password");
 
-    if (!CommonPage.cachedEmpNumber) {
-      const empJson = await this.apiGet<{ data: { empNumber: number }[] }>(
-        api.employees,
-      );
-      CommonPage.cachedEmpNumber = empJson.data[0].empNumber;
+    if (!CommonPage.cachedEmployeeNumber) {
+      const employeeResponse = await this.apiGet(testData.api.employees);
+      CommonPage.cachedEmployeeNumber = employeeResponse.data[0].empNumber;
     }
 
-    const res = await this.apiPost<{ data?: { id: number } }>(api.users, {
-      username,
-      password,
-      status: userDetails.created.isEnabled,
-      userRoleId: userDetails.created.roleId,
-      empNumber: CommonPage.cachedEmpNumber,
+    const createUserResponse = await this.apiPost(testData.api.users, {
+      username: username,
+      password: generatedPassword,
+      status: testData.userDetails.created.isEnabled,
+      userRoleId: testData.userDetails.created.roleId,
+      empNumber: CommonPage.cachedEmployeeNumber,
     });
-    return { username, id: res.data?.id };
+    return { username: username, id: createUserResponse.data?.id };
   }
 
   async reloadAndWaitForTable() {
-    await this.page.reload({ waitUntil: "commit" });
-    await this.waitUtils.waitForDomContentLoaded();
-    await this.waitUtils.waitForPageLoad();
+    await this.waitUtils.reloadCurrentPage();
     await this.waitForTableReady();
   }
 
-  async openPageByUrl(name: PageName) {
-    const { path } = this.getTestData().pages[name];
+  async openPageByUrl(pageKey: PageName) {
+    const pagePath = this.getTestData().pages[pageKey].path;
     await this.resetPageState();
-    if (!this.waitUtils.hasUrlPart(path)) {
-      await this.openPath(path);
+    if (!this.waitUtils.hasUrlPart(pagePath)) {
+      await this.openPath(pagePath);
     }
     await this.waitForTableReady();
   }
 
-  async openPageViaMenu(name: PageName) {
-    const { path, menu, menuItem } = this.getTestData().pages[name];
+  async openPageViaMenu(pageKey: PageName) {
+    const pageConfiguration = this.getTestData().pages[pageKey];
     await this.resetPageState();
     await this.dashboard.openAdminModule();
     await this.waitForTableReady();
-    await this.clickElement(this.menuByName(menu));
-    await this.clickElement(this.menuItemByName(menuItem));
-    await this.waitUtils.waitForUrlContains(path);
+    await this.clickElement(this.menuByName(pageConfiguration.menu));
+    await this.clickElement(this.menuItemByName(pageConfiguration.menuItem));
+    await this.waitUtils.waitForUrlContains(pageConfiguration.path);
     await this.waitForTableReady();
   }
 
   async resetPageState() {
-    if (await this.waitUtils.isVisibleNow(this.anyCancelButton)) {
+    const isCancelVisible = await this.waitUtils.isVisibleNow(
+      this.anyCancelButton,
+    );
+    if (isCancelVisible) {
       await this.clickElement(this.anyCancelButton);
       await this.waitUtils.waitUntilHidden(this.confirmDialog);
       await this.waitForTableReady();
@@ -157,65 +160,63 @@ export class CommonPage extends Actions {
     return await this.waitUtils.getMatchCount(this.tableRows);
   }
 
-  async getColumnValues(column: ColumnName) {
+  async getColumnValues(columnKey: ColumnName) {
     await this.waitForTableReady();
-    const { columns, selectors } = this.getTestData();
-    const label = columns[column];
-    const headers = await this.tableHeaders.allInnerTexts();
-    const columnIndex = headers.findIndex((text) =>
-      text.trim().startsWith(label),
+    const testData = this.getTestData();
+    const expectedColumnLabel = testData.columns[columnKey];
+    const headerTexts = await this.tableHeaders.allInnerTexts();
+    const targetColumnIndex = headerTexts.findIndex((headerText) =>
+      headerText.trim().startsWith(expectedColumnLabel),
     );
     return await this.tableRows.evaluateAll(
-      (rows, { idx, cellSelector }) =>
-        rows.map(
-          (row) =>
-            row.querySelectorAll(cellSelector)[idx]?.textContent?.trim() ?? "",
+      (tableRowElements, evaluationArguments) =>
+        tableRowElements.map(
+          (rowElement) =>
+            rowElement
+              .querySelectorAll(evaluationArguments.cellSelector)
+              [evaluationArguments.columnIndex]?.textContent?.trim() ?? "",
         ),
-      { idx: columnIndex, cellSelector: selectors.tableCell },
+      {
+        columnIndex: targetColumnIndex,
+        cellSelector: testData.selectors.tableCell,
+      },
     );
   }
 
-  async getRealColumnValues(column: ColumnName, prefix: PrefixName) {
-    const ignoredPrefix = this.getTestData().prefixes[prefix];
-    const allValues = await this.getColumnValues(column);
-    return allValues.filter((value) => !value.startsWith(ignoredPrefix));
+  async getRealColumnValues(columnKey: ColumnName, prefixKey: PrefixName) {
+    const temporaryRecordPrefix = this.getTestData().prefixes[prefixKey];
+    const allColumnValues = await this.getColumnValues(columnKey);
+    return allColumnValues.filter(
+      (cellValue) => !cellValue.startsWith(temporaryRecordPrefix),
+    );
   }
 
-  async captureTableSnapshot(column: ColumnName) {
-    const count = await this.getTableRowCount();
-    const values = await this.getColumnValues(column);
-    return { count, values };
+  async captureTableSnapshot(columnKey: ColumnName) {
+    const columnValues = await this.getColumnValues(columnKey);
+    return { values: columnValues };
   }
 
-  async enterField(name: FieldName, value: string) {
-    await this.enterText(this.fieldByName("input", name), value);
+  async enterField(fieldKey: FieldName, valueToEnter: string) {
+    await this.enterText(this.fieldByName("input", fieldKey), valueToEnter);
   }
 
-  async selectDropdown(name: FieldName, option: string) {
-    await this.clickElement(this.fieldByName("dropdown", name));
-    await this.clickElement(this.optionByName(option));
+  async selectDropdown(fieldKey: FieldName, optionLabel: string) {
+    await this.clickElement(this.fieldByName("dropdown", fieldKey));
+    await this.clickElement(this.optionByName(optionLabel));
   }
 
-  async toggleField(name: FieldName) {
-    await this.clickElement(this.fieldByName("checkbox", name));
+  async toggleField(fieldKey: FieldName) {
+    await this.clickElement(this.fieldByName("checkbox", fieldKey));
   }
 
-  async selectAutocomplete(name: FieldName, searchText: string) {
-    await this.enterField(name, searchText);
+  async selectAutocomplete(fieldKey: FieldName, searchText: string) {
+    await this.enterField(fieldKey, searchText);
     await this.waitUtils.waitForNonEmptyList(this.autocompleteOptions);
-
-    const optionTexts = (await this.autocompleteOptions.allTextContents()).map(
-      (text) => text.trim(),
-    );
-    const uniqueOption = optionTexts.find(
-      (text) => optionTexts.indexOf(text) === optionTexts.lastIndexOf(text),
-    );
-    const selectedOption = uniqueOption || optionTexts[0];
-
-    await this.clickElement(this.optionByName(selectedOption));
+    const matchingOption = this.optionByName(searchText);
+    await this.clickElement(matchingOption);
     await this.waitUtils.waitForInputValue(
-      this.fieldByName("input", name),
-      selectedOption,
+      this.fieldByName("input", fieldKey),
+      searchText,
     );
   }
 
@@ -252,97 +253,100 @@ export class CommonPage extends Actions {
     await this.clickElement(this.buttonByName("deleteSelected"));
   }
 
-  async selectRowCheckbox(text: string) {
-    await this.clickElement(this.rowCheckbox(text));
-    await this.waitUtils.waitUntilChecked(this.rowCheckboxInput(text));
+  async selectRowCheckbox(recordText: string) {
+    await this.clickElement(this.rowCheckbox(recordText));
+    await this.waitUtils.waitUntilChecked(this.rowCheckboxInput(recordText));
   }
 
-  async openEditRecord(text: string, fieldName: FieldName) {
-    await this.clickElement(this.editIcon(text));
+  async openEditRecord(recordText: string, fieldKey: FieldName) {
+    await this.clickElement(this.editIcon(recordText));
     await this.waitForLoader();
     await this.waitUtils.waitForInputValue(
-      this.fieldByName("input", fieldName),
-      text,
+      this.fieldByName("input", fieldKey),
+      recordText,
     );
   }
 
-  async addRecord(fieldName: FieldName, value: string) {
+  async addRecord(fieldKey: FieldName, recordValue: string) {
     await this.clickAddButton();
-    await this.enterField(fieldName, value);
+    await this.enterField(fieldKey, recordValue);
     await this.saveAndReturnToList();
-    return value;
+    return recordValue;
   }
 
   async cancelAddRecord(
-    prefix: PrefixName,
-    fillDraft: (draftValue: string) => Promise<void>,
+    prefixKey: PrefixName,
+    fillDraftValues: (draftValue: string) => Promise<void>,
   ) {
-    const unsavedValue = this.generateValue(prefix);
+    const unsavedValue = this.generateRandomText(prefixKey);
     await this.clickAddButton();
-    await fillDraft(unsavedValue);
+    await fillDraftValues(unsavedValue);
     await this.clickCancelButton();
     return unsavedValue;
   }
 
   async editRecord(
-    currentValue: string,
-    fieldName: FieldName,
-    prefix: PrefixName,
-    fillUpdated: (nextValue: string) => Promise<void>,
+    currentRecordValue: string,
+    fieldKey: FieldName,
+    prefixKey: PrefixName,
+    fillUpdatedValues: (updatedValue: string) => Promise<void>,
   ) {
-    const updatedValue = this.generateValue(prefix);
-    await this.openEditRecord(currentValue, fieldName);
-    await fillUpdated(updatedValue);
+    const updatedValue = this.generateRandomText(prefixKey);
+    await this.openEditRecord(currentRecordValue, fieldKey);
+    await fillUpdatedValues(updatedValue);
     await this.saveAndReturnToList();
     return updatedValue;
   }
 
   async cancelEditRecord(
-    currentValue: string,
-    fieldName: FieldName,
-    prefix: PrefixName,
-    fillDraft: (draftValue: string) => Promise<void>,
+    currentRecordValue: string,
+    fieldKey: FieldName,
+    prefixKey: PrefixName,
+    fillDraftValues: (draftValue: string) => Promise<void>,
   ) {
-    const unsavedValue = this.generateValue(prefix);
-    await this.openEditRecord(currentValue, fieldName);
-    await fillDraft(unsavedValue);
+    const unsavedValue = this.generateRandomText(prefixKey);
+    await this.openEditRecord(currentRecordValue, fieldKey);
+    await fillDraftValues(unsavedValue);
     await this.clickCancelButton();
     return unsavedValue;
   }
 
-  async clickDeleteIcon(text: string) {
-    await this.clickElement(this.deleteIcon(text));
+  async clickDeleteIcon(recordText: string) {
+    await this.clickElement(this.deleteIcon(recordText));
   }
 
-  async deleteRecordIfExists(text: string) {
+  async deleteRecordIfExists(recordText: string) {
     await this.waitUtils.waitUntilVisible(
-      this.rowByText(text).or(this.noRecordsMessage),
+      this.rowByText(recordText).or(this.noRecordsMessage),
     );
-    if ((await this.waitUtils.getMatchCount(this.rowByText(text))) > 0) {
-      await this.clickDeleteIcon(text);
+    const matchingRowCount = await this.waitUtils.getMatchCount(
+      this.rowByText(recordText),
+    );
+    if (matchingRowCount > 0) {
+      await this.clickDeleteIcon(recordText);
       await this.clickConfirmDelete();
     }
   }
 
-  async cancelDeleteRecord(text: string) {
-    await this.clickDeleteIcon(text);
+  async cancelDeleteRecord(recordText: string) {
+    await this.clickDeleteIcon(recordText);
     await this.clickCancelDelete();
   }
 
-  async selectMultipleRecords(texts: string[]) {
-    for (const text of texts) {
-      await this.selectRowCheckbox(text);
+  async selectMultipleRecords(recordTexts: string[]) {
+    for (const recordText of recordTexts) {
+      await this.selectRowCheckbox(recordText);
     }
   }
 
-  async deleteMultipleRecords(texts: string[]) {
-    await this.selectMultipleRecords(texts);
+  async deleteMultipleRecords(recordTexts: string[]) {
+    await this.selectMultipleRecords(recordTexts);
     await this.clickDeleteSelected();
     await this.clickConfirmDelete();
   }
 
-  async cancelDeleteMultipleRecords(texts: string[]) {
-    await this.selectMultipleRecords(texts);
+  async cancelDeleteMultipleRecords(recordTexts: string[]) {
+    await this.selectMultipleRecords(recordTexts);
     await this.clickDeleteSelected();
     await this.clickCancelDelete();
   }
@@ -362,9 +366,9 @@ export class CommonPage extends Actions {
     await this.waitUtils.waitUntilHidden(this.confirmDialog);
   }
 
-  async sortColumn(column: ColumnName, order: SortOrderName) {
-    await this.clickElement(this.sortIcon(column));
-    await this.clickElement(this.sortOption(column, order));
+  async sortColumn(columnKey: ColumnName, sortOrderKey: SortOrderName) {
+    await this.clickElement(this.sortIcon(columnKey));
+    await this.clickElement(this.sortOption(columnKey, sortOrderKey));
     await this.waitForLoader();
   }
 
@@ -372,11 +376,11 @@ export class CommonPage extends Actions {
     await AssertUtils.verifyExactText(this.pageHeading, expectedTitle);
   }
 
-  async verifyFormUI(formName: FormName) {
-    const { heading, fields } = this.getTestData().forms[formName];
-    await this.verifyPageHeading(heading);
-    for (const name of fields as FieldName[]) {
-      await AssertUtils.verifyVisible(this.fieldByName("label", name));
+  async verifyFormUI(formKey: FormName) {
+    const formConfiguration = this.getTestData().forms[formKey];
+    await this.verifyPageHeading(formConfiguration.heading);
+    for (const fieldKey of formConfiguration.fields as FieldName[]) {
+      await AssertUtils.verifyVisible(this.fieldByName("label", fieldKey));
     }
     await AssertUtils.verifyVisible(this.requiredHint);
     await AssertUtils.verifyVisible(this.buttonByName("cancel"));
@@ -393,21 +397,24 @@ export class CommonPage extends Actions {
     await AssertUtils.verifyVisible(this.confirmDialogCloseButton);
   }
 
-  async verifyFieldValidationError(name: FieldName, expectedMessage: string) {
+  async verifyFieldValidationError(
+    fieldKey: FieldName,
+    expectedErrorMessage: string,
+  ) {
     await AssertUtils.verifyContainsText(
-      this.fieldByName("error", name),
-      expectedMessage,
+      this.fieldByName("error", fieldKey),
+      expectedErrorMessage,
     );
   }
 
   async verifyFieldError(
-    name: FieldName,
-    value: string,
-    expectedMessage: string,
+    fieldKey: FieldName,
+    valueToEnter: string,
+    expectedErrorMessage: string,
   ) {
-    await this.enterField(name, value);
+    await this.enterField(fieldKey, valueToEnter);
     await this.clickSaveButton();
-    await this.verifyFieldValidationError(name, expectedMessage);
+    await this.verifyFieldValidationError(fieldKey, expectedErrorMessage);
   }
 
   async verifyNoRecordsFound() {
@@ -415,69 +422,95 @@ export class CommonPage extends Actions {
   }
 
   async verifyRecordsFoundCount() {
-    const rowCount = await this.getTableRowCount();
+    const visibleRowCount = await this.getTableRowCount();
     await AssertUtils.verifyContainsText(
       this.recordsFoundText,
-      `(${rowCount})`,
+      `(${visibleRowCount})`,
     );
   }
 
-  async verifyTableRowCount(expectedCount: number) {
-    await AssertUtils.verifyCount(this.tableRows, expectedCount);
+  async verifyTableRowCount(expectedRowCount: number) {
+    await AssertUtils.verifyCount(this.tableRows, expectedRowCount);
   }
 
   async verifyTableUnchanged(
-    column: ColumnName,
-    prefix: PrefixName,
+    columnKey: ColumnName,
+    prefixKey: PrefixName,
     expectedValues: string[],
   ) {
-    const ignoredPrefix = this.getTestData().prefixes[prefix];
-    const baseline = expectedValues.filter(
-      (value) => !value.startsWith(ignoredPrefix),
+    const temporaryRecordPrefix = this.getTestData().prefixes[prefixKey];
+    const baselineValues = expectedValues.filter(
+      (cellValue) => !cellValue.startsWith(temporaryRecordPrefix),
     );
     await this.waitUtils.waitForValue(
-      () => this.getRealColumnValues(column, prefix),
-      baseline,
+      () => this.getRealColumnValues(columnKey, prefixKey),
+      baselineValues,
     );
   }
 
-  async verifyRecordExists(text: string) {
-    await AssertUtils.verifyVisible(this.rowByText(text));
+  async verifyRecordExists(recordText: string) {
+    await AssertUtils.verifyVisible(this.rowByText(recordText));
   }
 
-  async verifyRecordNotExists(text: string) {
-    await this.waitUtils.waitUntilHidden(this.rowByText(text));
+  async verifyRecordNotExists(recordText: string) {
+    await this.waitUtils.waitUntilHidden(this.rowByText(recordText));
   }
 
   async verifyColumnSorting(
-    column: ColumnName,
+    columnKey: ColumnName,
     firstValue: string,
     secondValue: string,
   ) {
     await AssertUtils.verifyVisible(this.rowByText(firstValue));
     await AssertUtils.verifyVisible(this.rowByText(secondValue));
 
-    const defaultList = await this.getColumnValues(column);
-    AssertUtils.verifyListContains(defaultList, firstValue);
-    AssertUtils.verifyListContains(defaultList, secondValue);
+    const landingValues = await this.getColumnValues(columnKey);
+    AssertUtils.verifyListContains(landingValues, firstValue);
+    AssertUtils.verifyListContains(landingValues, secondValue);
 
-    const isAscending =
-      defaultList.indexOf(firstValue) < defaultList.indexOf(secondValue);
-    await this.sortColumn(column, isAscending ? "descending" : "ascending");
+    const isLandingAscending =
+      landingValues.indexOf(firstValue) < landingValues.indexOf(secondValue);
+    let initialSortOrder: SortOrderName = "descending";
+    let oppositeSortOrder: SortOrderName = "ascending";
+    if (isLandingAscending) {
+      initialSortOrder = "ascending";
+      oppositeSortOrder = "descending";
+    }
 
+    await this.sortColumn(columnKey, oppositeSortOrder);
     await this.waitUtils.waitForValue(async () => {
-      const sortedList = await this.getColumnValues(column);
-      return sortedList.indexOf(firstValue) < sortedList.indexOf(secondValue);
-    }, !isAscending);
+      const oppositeSortedValues = await this.getColumnValues(columnKey);
+      return (
+        oppositeSortedValues.indexOf(firstValue) <
+        oppositeSortedValues.indexOf(secondValue)
+      );
+    }, !isLandingAscending);
+
+    await this.sortColumn(columnKey, initialSortOrder);
+    await this.waitUtils.waitForValue(async () => {
+      const restoredSortedValues = await this.getColumnValues(columnKey);
+      return (
+        restoredSortedValues.indexOf(firstValue) <
+        restoredSortedValues.indexOf(secondValue)
+      );
+    }, isLandingAscending);
   }
 
-  async verifyBrokenLink(path: string) {
-    const { baseUrl, statusCodes } = this.getTestData();
-    const url = `${baseUrl}${path}`;
-    const status = await this.getResponseStatus(url);
+  async verifyBrokenLink(relativePath: string) {
+    const testData = this.getTestData();
+    const targetUrl = `${testData.baseUrl}${relativePath}`;
+    const httpStatusCode = await this.getResponseStatus(targetUrl);
 
-    AssertUtils.verifyBooleanEquals(status === statusCodes.notFound, true);
-    await this.openUrl(url).catch(() => undefined);
+    AssertUtils.verifyBooleanEquals(
+      httpStatusCode === testData.statusCodes.notFound,
+      true,
+    );
+    try {
+      await this.openUrl(targetUrl);
+    } catch {
+      await this.waitUtils.waitUntilHidden(this.table);
+      return;
+    }
     await this.waitUtils.waitUntilHidden(this.table);
   }
 }

@@ -10,27 +10,27 @@ test.describe("OrangeHRM Admin - User Management Suite", () => {
   test("TC02 - Validate invalid Employee Name error", async ({
     adminUsersPage,
   }) => {
-    const { inputs, messages } = adminUsersPage.getTestData();
+    const testData = adminUsersPage.getTestData();
     await adminUsersPage.clickAddButton();
     await adminUsersPage.verifyFieldError(
       "employeeName",
-      adminUsersPage.createDynamicText(inputs.invalidEmployeePrefix),
-      messages.invalidEmployee,
+      `${testData.inputs.invalidEmployeePrefix}${adminUsersPage.generateRandomText()}`,
+      testData.messages.invalidEmployee,
     );
   });
 
   test("TC03 - Validate short Username length error", async ({
     adminUsersPage,
   }) => {
-    const { inputs, messages, limits } = adminUsersPage.getTestData();
+    const testData = adminUsersPage.getTestData();
     await adminUsersPage.clickAddButton();
     await adminUsersPage.verifyFieldError(
       "username",
       adminUsersPage.createTextWithLength(
-        inputs.shortUsernameStart,
-        limits.usernameMin - 1,
+        testData.inputs.shortUsernameStart,
+        testData.limits.usernameMin - 1,
       ),
-      messages.shortUsername,
+      testData.messages.shortUsername,
     );
   });
 
@@ -38,67 +38,67 @@ test.describe("OrangeHRM Admin - User Management Suite", () => {
     adminUsersPage,
     newUser,
   }) => {
-    const { messages } = adminUsersPage.getTestData();
+    const testData = adminUsersPage.getTestData();
     await adminUsersPage.clickAddButton();
     await adminUsersPage.verifyFieldError(
       "username",
       newUser,
-      messages.duplicateUsername,
+      testData.messages.duplicateUsername,
     );
   });
 
   test("TC05 - Validate short Password length error", async ({
     adminUsersPage,
   }) => {
-    const { inputs, messages, limits } = adminUsersPage.getTestData();
+    const testData = adminUsersPage.getTestData();
     await adminUsersPage.clickAddButton();
     await adminUsersPage.verifyFieldError(
       "password",
       adminUsersPage.createTextWithLength(
-        inputs.shortPasswordStart,
-        limits.passwordMin - 1,
+        testData.inputs.shortPasswordStart,
+        testData.limits.passwordMin - 1,
       ),
-      messages.shortPassword,
+      testData.messages.shortPassword,
     );
   });
 
   test("TC06 - Validate Password missing lowercase letter error", async ({
     adminUsersPage,
   }) => {
-    const { messages } = adminUsersPage.getTestData();
+    const testData = adminUsersPage.getTestData();
     await adminUsersPage.clickAddButton();
     await adminUsersPage.verifyFieldError(
       "password",
-      adminUsersPage.generateValue("password").toUpperCase(),
-      messages.missingLowercase,
+      adminUsersPage.generateRandomText("password").toUpperCase(),
+      testData.messages.missingLowercase,
     );
   });
 
   test("TC07 - Validate Password missing number error", async ({
     adminUsersPage,
   }) => {
-    const { inputs, messages } = adminUsersPage.getTestData();
+    const testData = adminUsersPage.getTestData();
     await adminUsersPage.clickAddButton();
     await adminUsersPage.verifyFieldError(
       "password",
-      inputs.passwordWithoutNumber,
-      messages.missingNumber,
+      testData.inputs.passwordWithoutNumber,
+      testData.messages.missingNumber,
     );
   });
 
   test("TC08 - Validate Confirm Password mismatch error on Add User form", async ({
     adminUsersPage,
   }) => {
-    const { messages } = adminUsersPage.getTestData();
+    const testData = adminUsersPage.getTestData();
     await adminUsersPage.clickAddButton();
     await adminUsersPage.enterField(
       "password",
-      adminUsersPage.generateValue("password"),
+      adminUsersPage.generateRandomText("password"),
     );
     await adminUsersPage.verifyFieldError(
       "confirmPassword",
-      adminUsersPage.generateValue("password"),
-      messages.passwordMismatch,
+      adminUsersPage.generateRandomText("password"),
+      testData.messages.passwordMismatch,
     );
   });
 
@@ -106,8 +106,11 @@ test.describe("OrangeHRM Admin - User Management Suite", () => {
     adminUsersPage,
     newUser,
   }) => {
-    const { userDetails } = adminUsersPage.getTestData();
-    await adminUsersPage.verifyUserExistsInTable(newUser, userDetails.created);
+    const testData = adminUsersPage.getTestData();
+    await adminUsersPage.verifyUserExistsInTable(
+      newUser,
+      testData.userDetails.created,
+    );
   });
 
   test("TC10 - Search newly created user by username returns exactly one record", async ({
@@ -122,7 +125,7 @@ test.describe("OrangeHRM Admin - User Management Suite", () => {
     adminUsersPage,
   }) => {
     await adminUsersPage.verifyUserNotInTable(
-      adminUsersPage.generateValue("username"),
+      adminUsersPage.generateRandomText("username"),
     );
   });
 
@@ -130,11 +133,11 @@ test.describe("OrangeHRM Admin - User Management Suite", () => {
     adminUsersPage,
     newUser,
   }) => {
-    const { userDetails } = adminUsersPage.getTestData();
+    const testData = adminUsersPage.getTestData();
     const editedUsername = await adminUsersPage.editUser(newUser);
     await adminUsersPage.verifyUserExistsInTable(
       editedUsername,
-      userDetails.edited,
+      testData.userDetails.edited,
     );
   });
 
@@ -142,12 +145,12 @@ test.describe("OrangeHRM Admin - User Management Suite", () => {
     adminUsersPage,
     newUser,
   }) => {
-    const { credentials, messages } = adminUsersPage.getTestData();
+    const testData = adminUsersPage.getTestData();
     await adminUsersPage.openEditUserForm(newUser);
     await adminUsersPage.verifyFieldError(
       "username",
-      credentials.username,
-      messages.duplicateUsername,
+      testData.credentials.username,
+      testData.messages.duplicateUsername,
     );
   });
 
@@ -155,17 +158,17 @@ test.describe("OrangeHRM Admin - User Management Suite", () => {
     adminUsersPage,
     newUser,
   }) => {
-    const { messages } = adminUsersPage.getTestData();
+    const testData = adminUsersPage.getTestData();
     await adminUsersPage.openEditUserForm(newUser);
     await adminUsersPage.toggleField("changePassword");
     await adminUsersPage.enterField(
       "password",
-      adminUsersPage.generateValue("password"),
+      adminUsersPage.generateRandomText("password"),
     );
     await adminUsersPage.verifyFieldError(
       "confirmPassword",
-      adminUsersPage.generateValue("password"),
-      messages.passwordMismatch,
+      adminUsersPage.generateRandomText("password"),
+      testData.messages.passwordMismatch,
     );
   });
 
@@ -181,9 +184,12 @@ test.describe("OrangeHRM Admin - User Management Suite", () => {
     adminUsersPage,
     newUser,
   }) => {
-    const { userDetails } = adminUsersPage.getTestData();
+    const testData = adminUsersPage.getTestData();
     await adminUsersPage.cancelDeleteUser(newUser);
-    await adminUsersPage.verifyUserExistsInTable(newUser, userDetails.created);
+    await adminUsersPage.verifyUserExistsInTable(
+      newUser,
+      testData.userDetails.created,
+    );
   });
 
   test("TC17 - Sort usernames in Ascending & Descending order", async ({
@@ -197,7 +203,8 @@ test.describe("OrangeHRM Admin - User Management Suite", () => {
     adminUsersPage,
     newUsers,
   }) => {
-    const [firstUser, secondUser] = newUsers;
+    const firstUser = newUsers[0];
+    const secondUser = newUsers[1];
     await adminUsersPage.deleteMultipleUsers(newUsers);
     await adminUsersPage.verifyUserNotInTable(firstUser);
     await adminUsersPage.verifyUserNotInTable(secondUser);
@@ -206,42 +213,42 @@ test.describe("OrangeHRM Admin - User Management Suite", () => {
   test("TC19 - Validate maximum length Username error on Add User form", async ({
     adminUsersPage,
   }) => {
-    const { messages, prefixes, limits } = adminUsersPage.getTestData();
+    const testData = adminUsersPage.getTestData();
     await adminUsersPage.clickAddButton();
     await adminUsersPage.verifyFieldError(
       "username",
       adminUsersPage.createTextWithLength(
-        prefixes.username,
-        limits.usernameMax + 1,
+        testData.prefixes.username,
+        testData.limits.usernameMax + 1,
       ),
-      messages.longUsername,
+      testData.messages.longUsername,
     );
   });
 
   test("TC20 - Validate Password with spaces error on Add User form", async ({
     adminUsersPage,
   }) => {
-    const { inputs, messages } = adminUsersPage.getTestData();
+    const testData = adminUsersPage.getTestData();
     await adminUsersPage.clickAddButton();
     await adminUsersPage.verifyFieldError(
       "password",
-      adminUsersPage.createDynamicText(inputs.passwordWithSpacePrefix),
-      messages.passwordSpaces,
+      `${testData.inputs.passwordWithSpacePrefix}${adminUsersPage.generateRandomText()}`,
+      testData.messages.passwordSpaces,
     );
   });
 
   test("TC21 - Validate maximum length Password error on Add User form", async ({
     adminUsersPage,
   }) => {
-    const { inputs, messages, prefixes, limits } = adminUsersPage.getTestData();
+    const testData = adminUsersPage.getTestData();
     await adminUsersPage.clickAddButton();
     await adminUsersPage.verifyFieldError(
       "password",
       adminUsersPage.createTextWithLength(
-        `${prefixes.password}${inputs.passwordNumberSuffix}`,
-        limits.passwordMax + 1,
+        `${testData.prefixes.password}${testData.inputs.passwordNumberSuffix}`,
+        testData.limits.passwordMax + 1,
       ),
-      messages.longPassword,
+      testData.messages.longPassword,
     );
   });
 
@@ -249,15 +256,15 @@ test.describe("OrangeHRM Admin - User Management Suite", () => {
     adminUsersPage,
     newUser,
   }) => {
-    const { inputs, messages, limits } = adminUsersPage.getTestData();
+    const testData = adminUsersPage.getTestData();
     await adminUsersPage.openEditUserForm(newUser);
     await adminUsersPage.verifyFieldError(
       "username",
       adminUsersPage.createTextWithLength(
-        inputs.shortUsernameStart,
-        limits.usernameMin - 1,
+        testData.inputs.shortUsernameStart,
+        testData.limits.usernameMin - 1,
       ),
-      messages.shortUsername,
+      testData.messages.shortUsername,
     );
   });
 
@@ -265,16 +272,16 @@ test.describe("OrangeHRM Admin - User Management Suite", () => {
     adminUsersPage,
     newUser,
   }) => {
-    const { inputs, messages, limits } = adminUsersPage.getTestData();
+    const testData = adminUsersPage.getTestData();
     await adminUsersPage.openEditUserForm(newUser);
     await adminUsersPage.toggleField("changePassword");
     await adminUsersPage.verifyFieldError(
       "password",
       adminUsersPage.createTextWithLength(
-        inputs.shortPasswordStart,
-        limits.passwordMin - 1,
+        testData.inputs.shortPasswordStart,
+        testData.limits.passwordMin - 1,
       ),
-      messages.shortPassword,
+      testData.messages.shortPassword,
     );
   });
 
@@ -282,9 +289,12 @@ test.describe("OrangeHRM Admin - User Management Suite", () => {
     adminUsersPage,
     newUser,
   }) => {
-    const { userDetails } = adminUsersPage.getTestData();
+    const testData = adminUsersPage.getTestData();
     const unsavedUsername = await adminUsersPage.cancelEditUser(newUser);
-    await adminUsersPage.verifyUserExistsInTable(newUser, userDetails.created);
+    await adminUsersPage.verifyUserExistsInTable(
+      newUser,
+      testData.userDetails.created,
+    );
     await adminUsersPage.verifyUserNotInTable(unsavedUsername);
   });
 
@@ -292,30 +302,42 @@ test.describe("OrangeHRM Admin - User Management Suite", () => {
     adminUsersPage,
     newUser,
   }) => {
-    const { userDetails } = adminUsersPage.getTestData();
-    await adminUsersPage.searchWithFilters(newUser, userDetails.created.role);
-    await adminUsersPage.verifyUserRowDetails(newUser, userDetails.created);
+    const testData = adminUsersPage.getTestData();
+    await adminUsersPage.searchWithFilters(
+      newUser,
+      testData.userDetails.created.role,
+    );
+    await adminUsersPage.verifyUserRowDetails(
+      newUser,
+      testData.userDetails.created,
+    );
   });
 
   test("TC26 - Search user by Status shows matching user", async ({
     adminUsersPage,
     newUser,
   }) => {
-    const { userDetails } = adminUsersPage.getTestData();
+    const testData = adminUsersPage.getTestData();
     await adminUsersPage.searchWithFilters(
       newUser,
       undefined,
-      userDetails.created.status,
+      testData.userDetails.created.status,
     );
-    await adminUsersPage.verifyUserRowDetails(newUser, userDetails.created);
+    await adminUsersPage.verifyUserRowDetails(
+      newUser,
+      testData.userDetails.created,
+    );
   });
 
   test("TC27 - Search user with non-matching User Role shows No Records Found", async ({
     adminUsersPage,
     newUser,
   }) => {
-    const { userDetails } = adminUsersPage.getTestData();
-    await adminUsersPage.searchWithFilters(newUser, userDetails.edited.role);
+    const testData = adminUsersPage.getTestData();
+    await adminUsersPage.searchWithFilters(
+      newUser,
+      testData.userDetails.edited.role,
+    );
     await adminUsersPage.verifyNoRecordsFound();
   });
 
@@ -323,11 +345,11 @@ test.describe("OrangeHRM Admin - User Management Suite", () => {
     adminUsersPage,
     newUser,
   }) => {
-    const { userDetails } = adminUsersPage.getTestData();
+    const testData = adminUsersPage.getTestData();
     await adminUsersPage.searchWithFilters(
       newUser,
       undefined,
-      userDetails.edited.status,
+      testData.userDetails.edited.status,
     );
     await adminUsersPage.verifyNoRecordsFound();
   });
@@ -336,11 +358,11 @@ test.describe("OrangeHRM Admin - User Management Suite", () => {
     adminUsersPage,
     newUser,
   }) => {
-    const { userDetails } = adminUsersPage.getTestData();
+    const testData = adminUsersPage.getTestData();
     await adminUsersPage.searchWithFilters(
       newUser,
-      userDetails.created.role,
-      userDetails.created.status,
+      testData.userDetails.created.role,
+      testData.userDetails.created.status,
     );
     await adminUsersPage.clickResetButton();
     await adminUsersPage.verifySearchFiltersCleared();
@@ -363,8 +385,8 @@ test.describe("OrangeHRM Admin - User Management Suite", () => {
   test("TC32 - Validate invalid URL returns Not Found status", async ({
     adminUsersPage,
   }) => {
-    const { urls } = adminUsersPage.getTestData();
-    await adminUsersPage.verifyBrokenLink(urls.brokenLink);
+    const testData = adminUsersPage.getTestData();
+    await adminUsersPage.verifyBrokenLink(testData.urls.brokenLink);
   });
 
   test("TC33 - Validate Add User page title and form UI", async ({
@@ -402,12 +424,12 @@ test.describe("OrangeHRM Admin - User Management Suite", () => {
     adminUsersPage,
     newUser,
   }) => {
-    const { inputs, messages } = adminUsersPage.getTestData();
+    const testData = adminUsersPage.getTestData();
     await adminUsersPage.openEditUserForm(newUser);
     await adminUsersPage.verifyFieldError(
       "username",
-      inputs.blank,
-      messages.required,
+      testData.inputs.blank,
+      testData.messages.required,
     );
   });
 
@@ -415,56 +437,57 @@ test.describe("OrangeHRM Admin - User Management Suite", () => {
     adminUsersPage,
     newUsers,
   }) => {
-    const { userDetails } = adminUsersPage.getTestData();
-    const [firstUser, secondUser] = newUsers;
+    const testData = adminUsersPage.getTestData();
+    const firstUser = newUsers[0];
+    const secondUser = newUsers[1];
     await adminUsersPage.cancelDeleteMultipleUsers(newUsers);
     await adminUsersPage.verifyUserExistsInTable(
       firstUser,
-      userDetails.created,
+      testData.userDetails.created,
     );
     await adminUsersPage.verifyUserExistsInTable(
       secondUser,
-      userDetails.created,
+      testData.userDetails.created,
     );
   });
 
   test("TC39 - Add user with exact 5-character username and verify in list", async ({
     adminUsersPage,
   }) => {
-    const { api, limits, userDetails } = adminUsersPage.getTestData();
+    const testData = adminUsersPage.getTestData();
     const exactMinUsername = adminUsersPage.createExactLengthUsername(
-      limits.usernameMin,
+      testData.limits.usernameMin,
       adminUsersPage.generateRandomText(),
     );
-    const created =
+    const createdUser =
       await adminUsersPage.createUserRecordViaApi(exactMinUsername);
     try {
       await adminUsersPage.verifyUserExistsInTable(
-        created.username,
-        userDetails.created,
+        createdUser.username,
+        testData.userDetails.created,
       );
     } finally {
-      await adminUsersPage.apiDelete(api.users, [created.id]);
+      await adminUsersPage.apiDelete(testData.api.users, [createdUser.id]);
     }
   });
 
   test("TC40 - Add user with exact 40-character username and verify in list", async ({
     adminUsersPage,
   }) => {
-    const { api, limits, userDetails } = adminUsersPage.getTestData();
+    const testData = adminUsersPage.getTestData();
     const exactMaxUsername = adminUsersPage.createExactLengthUsername(
-      limits.usernameMax,
-      adminUsersPage.generateValue("username"),
+      testData.limits.usernameMax,
+      adminUsersPage.generateRandomText("username"),
     );
-    const created =
+    const createdUser =
       await adminUsersPage.createUserRecordViaApi(exactMaxUsername);
     try {
       await adminUsersPage.verifyUserExistsInTable(
-        created.username,
-        userDetails.created,
+        createdUser.username,
+        testData.userDetails.created,
       );
     } finally {
-      await adminUsersPage.apiDelete(api.users, [created.id]);
+      await adminUsersPage.apiDelete(testData.api.users, [createdUser.id]);
     }
   });
 

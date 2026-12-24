@@ -1,31 +1,34 @@
 import { expect, Locator } from "@playwright/test";
 
 export class AssertUtils {
-  static async verifyVisible(locator: Locator) {
-    await expect(locator).toBeVisible();
+  static async verifyVisible(targetLocator: Locator) {
+    await expect(targetLocator).toBeVisible();
   }
 
-  static async verifyEnabled(locator: Locator) {
-    await expect(locator).toBeEnabled();
+  static async verifyEnabled(targetLocator: Locator) {
+    await expect(targetLocator).toBeEnabled();
   }
 
-  static async verifyExactText(locator: Locator, text: string) {
-    await expect(locator).toHaveText(text);
+  static async verifyExactText(targetLocator: Locator, expectedText: string) {
+    await expect(targetLocator).toHaveText(expectedText);
   }
 
-  static async verifyContainsText(locator: Locator, text: string) {
-    await expect(locator).toContainText(text);
+  static async verifyContainsText(
+    targetLocator: Locator,
+    expectedText: string,
+  ) {
+    await expect(targetLocator).toContainText(expectedText);
   }
 
-  static async verifyCount(locator: Locator, expectedCount: number) {
-    await expect(locator).toHaveCount(expectedCount);
+  static async verifyCount(targetLocator: Locator, expectedCount: number) {
+    await expect(targetLocator).toHaveCount(expectedCount);
   }
 
   static verifyListContains(items: string[], expectedItem: string) {
     expect(items).toContain(expectedItem);
   }
 
-  static verifyBooleanEquals(actual: boolean, expected: boolean) {
-    expect(actual).toBe(expected);
+  static verifyBooleanEquals(actualValue: boolean, expectedValue: boolean) {
+    expect(actualValue).toBe(expectedValue);
   }
 }

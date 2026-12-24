@@ -29,7 +29,7 @@ export const test = playwrightTest.extend<FrameworkFixtures>({
 
   newUsers: async ({ adminUsersPage }, use) => {
     const testData = adminUsersPage.getTestData();
-    const sharedUsername = adminUsersPage.generateValue("username");
+    const sharedUsername = adminUsersPage.generateRandomText("username");
     const firstUser = await adminUsersPage.createUserRecordViaApi(
       sharedUsername +
         testData.inputs.usernameSeparator +

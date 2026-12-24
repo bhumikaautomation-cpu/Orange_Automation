@@ -1,6 +1,5 @@
 {
   "loginUrl": "ORANGEHRM_LOGIN_URL",
-  "browserChannel": "chrome",
   "credentials": {
     "username": "ORANGEHRM_USR",
     "password": "ORANGEHRM_PSW"
@@ -8,14 +7,13 @@
   "urls": {
     "login": "/auth/login",
     "dashboard": "/dashboard/index",
-    "admin": "/admin/",
+    "admin": "/admin",
     "brokenLink": "/admin/brokenLinkTest",
-    "viewPhoto": "/pim/viewPhoto/",
-    "browserError": "chrome-error"
+    "viewPhoto": "/pim/viewPhoto",
+    "browserError": "error"
   },
   "api": {
     "users": "/web/index.php/api/v2/admin/users",
-    "jobCategories": "/web/index.php/api/v2/admin/job-categories",
     "employees": "/web/index.php/api/v2/pim/employees?limit=1"
   },
   "statusCodes": {
@@ -28,13 +26,13 @@
     "formLabel": "form label",
     "input": "input",
     "dropdown": ".oxd-select-text",
-    "checkbox": "label:has(input[type=\"checkbox\"])",
+    "checkbox": "label:has(input[type='checkbox'])",
     "error": "span.oxd-input-field-error-message",
     "textSpan": "span",
     "spinner": ".oxd-loading-spinner",
     "pageHeading": "h6:not(header h6)",
-    "tableCell": "[role=\"cell\"]",
-    "checkboxInput": "input[type=\"checkbox\"]",
+    "tableCell": "[role='cell']",
+    "checkboxInput": "input[type='checkbox']",
     "firstButton": "div > button:first-child",
     "lastButton": "div > button:last-child",
     "sortIcon": ".oxd-table-header-sort-icon",
@@ -46,11 +44,6 @@
       "path": "/admin/viewSystemUsers",
       "menu": "User Management",
       "menuItem": "Users"
-    },
-    "jobCategories": {
-      "path": "/admin/jobCategory",
-      "menu": "Job",
-      "menuItem": "Job Categories"
     }
   },
   "menus": {
@@ -58,8 +51,7 @@
   },
   "menuBarName": "Topbar Menu",
   "headings": {
-    "dashboard": "Dashboard",
-    "jobCategories": "Job Categories"
+    "dashboard": "Dashboard"
   },
   "forms": {
     "addUser": {
@@ -76,14 +68,6 @@
     "editUser": {
       "heading": "Edit User",
       "fields": ["userRole", "employeeName", "status", "username"]
-    },
-    "addJobCategory": {
-      "heading": "Add Job Category",
-      "fields": ["name"]
-    },
-    "editJobCategory": {
-      "heading": "Edit Job Category",
-      "fields": ["name"]
     }
   },
   "buttons": {
@@ -105,12 +89,10 @@
     "username": "Username",
     "password": "Password",
     "confirmPassword": "Confirm Password",
-    "changePassword": "Change Password ?",
-    "name": "Name"
+    "changePassword": "Change Password ?"
   },
   "columns": {
-    "username": "Username",
-    "jobCategory": "Job Category"
+    "username": "Username"
   },
   "dialog": {
     "heading": "Are you Sure?",
@@ -141,19 +123,17 @@
   ],
   "prefixes": {
     "username": "btest@",
-    "password": "Pass@",
-    "jobCategory": "BtestJobCategory@"
+    "password": "Pass@"
   },
   "userSuffixes": {
-    "first": "123",
-    "second": "aaa"
+    "first": "123#",
+    "second": "aaa_"
   },
   "limits": {
     "usernameMin": 5,
     "usernameMax": 40,
     "passwordMin": 7,
-    "passwordMax": 64,
-    "categoryMax": 50
+    "passwordMax": 64
   },
   "inputs": {
     "employeeSearch": "e",
@@ -184,8 +164,6 @@
     "missingLowercase": "Your password must contain minimum 1 lower-case letter",
     "missingNumber": "Your password must contain minimum 1 number",
     "passwordSpaces": "Your password should not contain spaces",
-    "passwordMismatch": "Passwords do not match",
-    "longCategoryName": "Should not exceed 50 characters",
-    "duplicateJobCategory": "Already exists"
+    "passwordMismatch": "Passwords do not match"
   }
 }

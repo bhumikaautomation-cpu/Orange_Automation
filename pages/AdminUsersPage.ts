@@ -66,9 +66,9 @@ export class AdminUsersPage extends CommonPage {
     return this.createTextWithLength(startText, length);
   }
 
-  async createUser(username = this.generateValue("username")) {
+  async createUser(username = this.generateRandomText("username")) {
     const { userDetails, inputs } = this.getTestData();
-    const password = this.generateValue("password");
+    const generatedPassword = this.generateRandomText("password");
 
     await this.openUsersPage();
     await this.clickAddButton();
@@ -78,8 +78,8 @@ export class AdminUsersPage extends CommonPage {
       userDetails.created.status,
       username,
     );
-    await this.enterField("password", password);
-    await this.enterField("confirmPassword", password);
+    await this.enterField("password", generatedPassword);
+    await this.enterField("confirmPassword", generatedPassword);
     await this.saveAndReturnToList();
 
     return username;
