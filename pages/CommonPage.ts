@@ -105,15 +105,6 @@ export class CommonPage extends Actions {
     return { username, id: res.data?.id };
   }
 
-  async createCategoryRecordViaApi(name = this.generateValue("jobCategory")) {
-    const { api } = this.getTestData();
-    const res = await this.apiPost<{ data?: { id: number } }>(
-      api.jobCategories,
-      { name },
-    );
-    return { name, id: res.data?.id };
-  }
-
   async reloadAndWaitForTable() {
     await this.page.reload({ waitUntil: "commit" });
     await this.waitUtils.waitForDomContentLoaded();
