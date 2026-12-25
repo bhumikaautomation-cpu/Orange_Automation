@@ -1,6 +1,7 @@
 import { test as playwrightTest, Page } from "@playwright/test";
 import { LoginPage } from "../pages/LoginPage";
 import { AdminUsersPage } from "../pages/AdminUsersPage";
+import { JobCategoriesPage } from "../pages/JobCategoriesPage";
 
 let sharedPage: Page;
 
@@ -8,6 +9,8 @@ type FrameworkFixtures = {
   adminUsersPage: AdminUsersPage;
   newUser: string;
   newUsers: string[];
+  jobCategoriesPage: JobCategoriesPage;
+  categoryRecords: (requestedCount?: number) => Promise<string[]>;
 };
 
 export const test = playwrightTest.extend<FrameworkFixtures>({
@@ -47,6 +50,36 @@ export const test = playwrightTest.extend<FrameworkFixtures>({
         firstUser.id,
         secondUser.id,
       ]);
+    }
+  },
+  jobCategoriesPage: async ({}, use) => {
+    const jobCategoriesPage = new JobCategoriesPage(sharedPage);
+    await jobCategoriesPage.openJobCategoriesPage();
+    await use(jobCategoriesPage);
+  },
+
+  categoryRecords: async ({ jobCategoriesPage }, use) => {
+    const createdCategoryIds: (number | undefined)[] = [];
+    const createCategories = async (requestedCount = 1) => {
+      const createdCategoryNames: string[] = [];
+      for (let itemNumber = 0; itemNumber < requestedCount; itemNumber += 1) {
+        const createdCategory =
+          await jobCategoriesPage.createCategoryRecordViaApi();
+        createdCategoryIds.push(createdCategory.id);
+        createdCategoryNames.push(createdCategory.name);
+      }
+      await jobCategoriesPage.reloadAndWaitForTable();
+      return createdCategoryNames;
+    };
+
+    try {
+      await use(createCategories);
+    } finally {
+      const apiEndpoints = jobCategoriesPage.getTestData().api;
+      await jobCategoriesPage.apiDelete(
+        apiEndpoints.jobCategories,
+        createdCategoryIds,
+      );
     }
   },
 });

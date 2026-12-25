@@ -144,7 +144,7 @@ export class Actions {
 
   apiUrl(apiEndpoint: string) {
     const currentOrigin = new URL(this.page.url()).origin;
-    return `${currentOrigin}${apiEndpoint}`;
+    return `${currentOrigin}${userData.apiPrefix}${apiEndpoint}`;
   }
 
   async apiGet(apiEndpoint: string) {
