@@ -107,6 +107,17 @@ export class CommonPage extends Actions {
     return { username: username, id: createUserResponse.data?.id };
   }
 
+  async createCategoryRecordViaApi(
+    name = this.generateRandomText("jobCategory"),
+  ) {
+    const apiEndpoints = this.getTestData().api;
+    const createCategoryResponse = await this.apiPost(
+      apiEndpoints.jobCategories,
+      { name: name },
+    );
+    return { name: name, id: createCategoryResponse.data?.id };
+  }
+
   async reloadAndWaitForTable() {
     await this.waitUtils.reloadCurrentPage();
     await this.waitForTableReady();
