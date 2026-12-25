@@ -1,20 +1,26 @@
-import { Page } from '@playwright/test';
-import { Actions } from '../utils/Actions';
-import { AssertUtils } from '../utils/AssertUtils';
+import { Actions } from "../utils/Actions";
 
 export class DashboardPage extends Actions {
-  headerTitle = this.page.locator('.oxd-topbar-header-breadcrumb h6');
-  adminTab = this.page.getByRole('link', { name: 'Admin', exact: true });
-
-  constructor(page: Page) {
-    super(page);
-  }
+  headerTitle = this.findLocator(
+    "headerTitle",
+    this.getTestData().headings.dashboard,
+  );
+  adminLink = this.findLocator("link", this.getTestData().menus.admin);
 
   async verifyDashboardLoaded() {
-    await AssertUtils.verifyExactText(this.headerTitle, 'Dashboard');
+    await this.verifyPageLoaded(this.headerTitle);
+  }
+
+  async openDashboardPage() {
+    const { urls } = this.getTestData();
+    if (!this.waitUtils.hasUrlPart(urls.dashboard)) {
+      await this.openPath(urls.dashboard);
+      await this.verifyDashboardLoaded();
+    }
   }
 
   async openAdminModule() {
-    await this.clickElement(this.adminTab);
+    await this.clickElement(this.adminLink);
+    await this.waitUtils.waitForUrlContains(this.getTestData().urls.admin);
   }
 }

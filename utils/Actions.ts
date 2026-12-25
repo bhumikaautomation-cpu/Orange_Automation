@@ -1,6 +1,33 @@
-import { Page, Locator } from '@playwright/test';
-import userData from '../data/userData.json';
-import { WaitUtils } from './waitUtils';
+import { Page, Locator } from "@playwright/test";
+import userData from "../data/userData.json";
+import { WaitUtils } from "./waitUtils";
+
+export type ButtonName = keyof typeof userData.buttons;
+export type FieldName = keyof typeof userData.fields;
+export type ColumnName = keyof typeof userData.columns;
+export type FormName = keyof typeof userData.forms;
+export type PageName = keyof typeof userData.pages;
+export type PrefixName = keyof typeof userData.prefixes;
+export type SortOrderName = keyof typeof userData.sortOrders;
+export type FieldLocatorType =
+  "label" | "input" | "dropdown" | "checkbox" | "error";
+export type LocatorType =
+  | FieldLocatorType
+  | "button"
+  | "link"
+  | "menu"
+  | "menuitem"
+  | "option"
+  | "text"
+  | "placeholder"
+  | "headerTitle"
+  | "spinner"
+  | "pageHeading"
+  | "table"
+  | "tableHeaders"
+  | "tableRows"
+  | "dialog"
+  | "patternText";
 
 export class Actions {
   page: Page;
@@ -11,30 +38,174 @@ export class Actions {
     this.waitUtils = new WaitUtils(page);
   }
 
-  generateRandomText() {
-    const letters = Math.random().toString(36).substring(2, 6);
-    const numbers = Math.floor(10 + Math.random() * 90);
-    return `${letters}${numbers}`;
+  findLocator(locatorType: LocatorType, elementName: string): Locator {
+    const selectors = userData.selectors;
+    const fieldGroup = this.page.locator(selectors.fieldGroup).filter({
+      has: this.page
+        .locator(selectors.fieldLabel)
+        .getByText(elementName, { exact: true }),
+    });
+
+    const locators: Record<LocatorType, () => Locator> = {
+      button: () =>
+        this.page.getByRole("button", { name: elementName, exact: true }),
+      link: () =>
+        this.page.getByRole("link", { name: elementName, exact: true }),
+      menu: () =>
+        this.page
+          .getByRole("navigation", { name: userData.menuBarName })
+          .getByText(elementName, { exact: true }),
+      menuitem: () =>
+        this.page.getByRole("menuitem", { name: elementName, exact: true }),
+      option: () =>
+        this.page.getByRole("option", { name: elementName, exact: true }),
+      text: () => this.page.getByText(elementName, { exact: true }),
+      placeholder: () =>
+        this.page.getByPlaceholder(elementName, { exact: true }),
+      headerTitle: () =>
+        this.page
+          .locator("header")
+          .getByRole("heading", { name: elementName, exact: true }),
+      label: () =>
+        this.page
+          .locator(selectors.formLabel)
+          .getByText(elementName, { exact: true }),
+      input: () => fieldGroup.locator(selectors.input),
+      dropdown: () => fieldGroup.locator(selectors.dropdown),
+      checkbox: () => fieldGroup.locator(selectors.checkbox),
+      error: () => fieldGroup.locator(selectors.error),
+      spinner: () => this.page.locator(selectors.spinner),
+      pageHeading: () => this.page.locator(selectors.pageHeading),
+      table: () => this.page.getByRole("table"),
+      tableHeaders: () =>
+        this.page.getByRole("table").getByRole("columnheader"),
+      tableRows: () =>
+        this.page
+          .getByRole("table")
+          .getByRole("row")
+          .filter({ has: this.page.getByRole("cell") }),
+      dialog: () => this.page.getByRole("dialog"),
+      patternText: () => this.page.getByText(new RegExp(elementName)),
+    };
+
+    return locators[locatorType]();
   }
 
-  async openUrl(url: string) {
-    await this.page.goto(url);
-    await this.waitUtils.waitForPageLoad();
+  generateRandomText(prefixKey?: PrefixName) {
+    const randomLetters = Math.random().toString(36).slice(2, 6);
+    const timestampDigits = String(Date.now()).slice(-2);
+    const randomText = `${randomLetters}${timestampDigits}`;
+    if (!prefixKey) {
+      return randomText;
+    }
+    const prefixText = userData.prefixes[prefixKey];
+    return `${prefixText}${randomText}`;
   }
 
-  async clickElement(locator: Locator) {
-    await this.waitUtils.waitUntilEnabled(locator);
-    await locator.click();
+  createTextWithLength(startText: string, targetLength: number) {
+    return startText
+      .padEnd(targetLength, userData.inputs.padCharacter)
+      .slice(0, targetLength);
   }
 
-  async enterText(locator: Locator, text: string) {
-    await this.waitUtils.waitUntilVisible(locator);
-    await locator.click();
-    await locator.clear();
-    await locator.fill(text);
+  async openUrl(targetUrl: string) {
+    let pageResponse = await this.waitUtils.navigateToUrl(targetUrl);
+    const shouldRetryNavigation =
+      !pageResponse ||
+      pageResponse.status() >= userData.statusCodes.serverError ||
+      this.waitUtils.hasUrlPart(userData.urls.browserError);
+
+    if (shouldRetryNavigation) {
+      pageResponse = await this.waitUtils.navigateToUrl(targetUrl);
+    }
+    return pageResponse;
+  }
+
+  async openPath(relativePath: string) {
+    const fullPageUrl = `${this.getTestData().baseUrl}${relativePath}`;
+    return await this.openUrl(fullPageUrl);
+  }
+
+  async verifyPageLoaded(targetLocator: Locator) {
+    await this.waitUtils.waitUntilVisible(targetLocator);
+  }
+
+  async clickElement(targetLocator: Locator) {
+    await this.waitUtils.waitUntilEnabled(targetLocator);
+    await targetLocator.click();
+  }
+
+  async enterText(targetLocator: Locator, textToEnter: string) {
+    await this.waitUtils.waitUntilVisible(targetLocator);
+    await targetLocator.clear();
+    await targetLocator.click();
+    await targetLocator.fill(textToEnter);
+  }
+
+  apiUrl(apiEndpoint: string) {
+    const currentOrigin = new URL(this.page.url()).origin;
+    return `${currentOrigin}${apiEndpoint}`;
+  }
+
+  async apiGet(apiEndpoint: string) {
+    const fullApiUrl = this.apiUrl(apiEndpoint);
+    let apiResponse;
+    try {
+      apiResponse = await this.page.request.get(fullApiUrl);
+    } catch {
+      apiResponse = await this.page.request.get(fullApiUrl);
+    }
+    return await apiResponse.json();
+  }
+
+  async apiPost(apiEndpoint: string, requestBody: Record<string, unknown>) {
+    const fullApiUrl = this.apiUrl(apiEndpoint);
+    let apiResponse;
+    try {
+      apiResponse = await this.page.request.post(fullApiUrl, {
+        data: requestBody,
+      });
+    } catch {
+      apiResponse = await this.page.request.post(fullApiUrl, {
+        data: requestBody,
+      });
+    }
+    return await apiResponse.json();
+  }
+
+  async apiDelete(apiEndpoint: string, recordIds: (number | undefined)[]) {
+    const validRecordIds = recordIds.filter(
+      (recordId): recordId is number => typeof recordId === "number",
+    );
+    if (!validRecordIds.length) {
+      return;
+    }
+    const fullApiUrl = this.apiUrl(apiEndpoint);
+    await this.page.request.delete(fullApiUrl, {
+      data: { ids: validRecordIds },
+    });
+  }
+
+  async getResponseStatus(targetUrl: string) {
+    const httpResponse = await this.page.request.get(targetUrl);
+    return httpResponse.status();
   }
 
   getTestData() {
-    return userData;
+    const loginUrl = process.env[userData.loginUrl] || "";
+    const baseUrl = loginUrl.replace(userData.urls.login, "");
+    const loginUsername = process.env[userData.credentials.username] || "";
+    const loginPassword = process.env[userData.credentials.password] || "";
+
+    return {
+      ...userData,
+      requiredFields: userData.requiredFields as FieldName[],
+      loginUrl: loginUrl,
+      baseUrl: baseUrl,
+      credentials: {
+        username: loginUsername,
+        password: loginPassword,
+      },
+    };
   }
 }

@@ -1,4 +1,4 @@
-import { expect, Locator, Page } from '@playwright/test';
+import { expect, Locator, Page } from "@playwright/test";
 
 export class WaitUtils {
   page: Page;
@@ -7,27 +7,84 @@ export class WaitUtils {
     this.page = page;
   }
 
+  async waitForDomContentLoaded() {
+    await this.page.waitForLoadState("domcontentloaded");
+  }
+
   async waitForPageLoad() {
-    await this.page.waitForLoadState('domcontentloaded');
+    await this.page.waitForLoadState("load");
+  }
+
+  async navigateToUrl(targetUrl: string) {
+    let pageResponse = null;
+    try {
+      pageResponse = await this.page.goto(targetUrl, {
+        waitUntil: "domcontentloaded",
+      });
+    } catch {
+      pageResponse = await this.page.goto(targetUrl, {
+        waitUntil: "domcontentloaded",
+      });
+    }
+    await this.waitForDomContentLoaded();
+    await this.waitForPageLoad();
+    return pageResponse;
+  }
+
+  async reloadCurrentPage() {
+    await this.page.reload({ waitUntil: "domcontentloaded" });
+    await this.waitForDomContentLoaded();
+    await this.waitForPageLoad();
   }
 
   async waitForUrlContains(urlPart: string) {
     await expect(this.page).toHaveURL(new RegExp(urlPart));
   }
 
-  async waitUntilVisible(locator: Locator) {
-    await expect(locator).toBeVisible();
+  hasUrlPart(urlPart: string) {
+    return this.page.url().includes(urlPart);
   }
 
-  async waitUntilHidden(locator: Locator) {
-    await expect(locator).toBeHidden();
+  async waitUntilVisible(targetLocator: Locator) {
+    await expect(targetLocator).toBeVisible();
   }
 
-  async waitUntilEnabled(locator: Locator) {
-    await expect(locator).toBeEnabled();
+  async waitUntilHidden(targetLocator: Locator) {
+    await expect(targetLocator).toBeHidden();
   }
 
-  async waitForInputValue(locator: Locator, expectedValue: string) {
-    await expect(locator).toHaveValue(expectedValue);
+  async waitForSpinnerToHide(spinnerLocator: Locator) {
+    await expect(spinnerLocator).toBeHidden();
+  }
+
+  async waitUntilEnabled(targetLocator: Locator) {
+    await expect(targetLocator).toBeEnabled();
+  }
+
+  async waitUntilChecked(targetLocator: Locator) {
+    await expect(targetLocator).toBeChecked();
+  }
+
+  async waitForInputValue(targetLocator: Locator, expectedValue: string) {
+    await expect(targetLocator).toHaveValue(expectedValue);
+  }
+
+  async waitForNonEmptyList(targetLocator: Locator) {
+    await expect(targetLocator).not.toHaveCount(0);
+  }
+
+  async waitForValue<ValueType>(
+    readCurrentValue: () => Promise<ValueType>,
+    expectedValue: ValueType,
+  ) {
+    await expect.poll(readCurrentValue).toEqual(expectedValue);
+  }
+
+  async isVisibleNow(targetLocator: Locator) {
+    return await targetLocator.isVisible();
+  }
+
+  async getMatchCount(targetLocator: Locator) {
+    return await targetLocator.count();
   }
 }

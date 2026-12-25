@@ -21,10 +21,12 @@ pipeline {
         timestamps()
         ansiColor('xterm')
     }
-
-    environment {
+   
+        environment {
         CI = 'true'
         TEST_ENV = "${params.ENVIRONMENT}"
+        ORANGEHRM = credentials('orangehrm-credentials')
+        ORANGEHRM_LOGIN_URL = credentials('orangehrm-login-url')
     }
 
     stages {
@@ -44,7 +46,7 @@ pipeline {
             }
         }
 
-         stage('Type Check') {
+        stage('Type Check') {
             steps {
                 sh 'npx tsc --noEmit'
             }
