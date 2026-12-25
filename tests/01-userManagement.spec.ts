@@ -203,11 +203,10 @@ test.describe("OrangeHRM Admin - User Management Suite", () => {
     adminUsersPage,
     newUsers,
   }) => {
-    const firstUser = newUsers[0];
-    const secondUser = newUsers[1];
     await adminUsersPage.deleteMultipleUsers(newUsers);
-    await adminUsersPage.verifyUserNotInTable(firstUser);
-    await adminUsersPage.verifyUserNotInTable(secondUser);
+    for (const createdUsername of newUsers) {
+      await adminUsersPage.verifyUserNotInTable(createdUsername);
+    }
   });
 
   test("TC19 - Validate maximum length Username error on Add User form", async ({
@@ -382,11 +381,15 @@ test.describe("OrangeHRM Admin - User Management Suite", () => {
     await adminUsersPage.openPageByUrl("users");
   });
 
-  test("TC32 - Validate invalid URL returns Not Found status", async ({
+  test("TC32 - Validate invalid URL and server error 500 handling", async ({
     adminUsersPage,
   }) => {
     const testData = adminUsersPage.getTestData();
     await adminUsersPage.verifyBrokenLink(testData.urls.brokenLink);
+    await adminUsersPage.verifyBrokenLink(
+      testData.pages.users.path,
+      testData.statusCodes.serverError,
+    );
   });
 
   test("TC33 - Validate Add User page title and form UI", async ({
@@ -438,17 +441,13 @@ test.describe("OrangeHRM Admin - User Management Suite", () => {
     newUsers,
   }) => {
     const testData = adminUsersPage.getTestData();
-    const firstUser = newUsers[0];
-    const secondUser = newUsers[1];
     await adminUsersPage.cancelDeleteMultipleUsers(newUsers);
-    await adminUsersPage.verifyUserExistsInTable(
-      firstUser,
-      testData.userDetails.created,
-    );
-    await adminUsersPage.verifyUserExistsInTable(
-      secondUser,
-      testData.userDetails.created,
-    );
+    for (const createdUsername of newUsers) {
+      await adminUsersPage.verifyUserExistsInTable(
+        createdUsername,
+        testData.userDetails.created,
+      );
+    }
   });
 
   test("TC39 - Add user with exact 5-character username and verify in list", async ({
@@ -497,5 +496,80 @@ test.describe("OrangeHRM Admin - User Management Suite", () => {
   }) => {
     await adminUsersPage.searchByUsername(newUser);
     await adminUsersPage.verifyRecordsFoundCount();
+  });
+
+  test("TC42 - Validate whitespace-only Employee Name error on Add User form", async ({
+    adminUsersPage,
+  }) => {
+    const testData = adminUsersPage.getTestData();
+    await adminUsersPage.clickAddButton();
+    await adminUsersPage.verifyFieldError(
+      "employeeName",
+      testData.inputs.whitespace,
+      testData.messages.required,
+    );
+  });
+
+  test("TC43 - Validate whitespace-only Username error on Add User form", async ({
+    adminUsersPage,
+  }) => {
+    const testData = adminUsersPage.getTestData();
+    await adminUsersPage.clickAddButton();
+    await adminUsersPage.verifyFieldError(
+      "username",
+      testData.inputs.whitespace,
+      testData.messages.required,
+    );
+  });
+
+  test("TC44 - Validate bulk delete confirmation modal UI and close with X button", async ({
+    adminUsersPage,
+    newUsers,
+  }) => {
+    const testData = adminUsersPage.getTestData();
+    await adminUsersPage.searchSharedUserGroup();
+    await adminUsersPage.selectMultipleRecords(newUsers);
+    await adminUsersPage.clickDeleteSelected();
+    await adminUsersPage.verifyDeleteModalUI();
+    await adminUsersPage.closeDeleteModalWithX();
+    for (const createdUsername of newUsers) {
+      await adminUsersPage.verifyUserExistsInTable(
+        createdUsername,
+        testData.userDetails.created,
+      );
+    }
+  });
+
+  test("TC45 - Validate whitespace-only Password error on Add User form", async ({
+    adminUsersPage,
+  }) => {
+    const testData = adminUsersPage.getTestData();
+    await adminUsersPage.clickAddButton();
+    await adminUsersPage.verifyFieldError(
+      "password",
+      testData.inputs.whitespace,
+      testData.messages.required,
+    );
+  });
+
+  test("TC46 - Edit user and delete edited user cleanly", async ({
+    adminUsersPage,
+    newUser,
+  }) => {
+    const testData = adminUsersPage.getTestData();
+    const editedUsername = await adminUsersPage.editUser(newUser);
+    await adminUsersPage.verifyUserExistsInTable(
+      editedUsername,
+      testData.userDetails.edited,
+    );
+    await adminUsersPage.deleteUser(editedUsername);
+    await adminUsersPage.verifyUserNotInTable(editedUsername);
+  });
+
+  test("TC47 - Validate Heading of System Users page", async ({
+    adminUsersPage,
+  }) => {
+    const testData = adminUsersPage.getTestData();
+    await adminUsersPage.verifyPageHeading(testData.headings.systemUsers);
   });
 });
