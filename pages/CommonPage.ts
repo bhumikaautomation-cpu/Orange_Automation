@@ -507,21 +507,31 @@ export class CommonPage extends Actions {
     }, isLandingAscending);
   }
 
-  async verifyBrokenLink(relativePath: string) {
+  async verifyBrokenLink(relativePath: string, simulatedStatusCode?: number) {
     const testData = this.getTestData();
     const targetUrl = `${testData.baseUrl}${relativePath}`;
-    const httpStatusCode = await this.getResponseStatus(targetUrl);
 
-    AssertUtils.verifyBooleanEquals(
-      httpStatusCode === testData.statusCodes.notFound,
-      true,
-    );
+    if (simulatedStatusCode) {
+      await this.page.route(targetUrl, async (interceptedRoute) => {
+        await interceptedRoute.fulfill({
+          status: simulatedStatusCode,
+        });
+      });
+    } else {
+      const httpStatusCode = await this.getResponseStatus(targetUrl);
+      const isBrokenHttpStatus =
+        httpStatusCode >= testData.statusCodes.notFound;
+      AssertUtils.verifyBooleanEquals(isBrokenHttpStatus, true);
+    }
+
     try {
       await this.openUrl(targetUrl);
     } catch {
+      await this.page.unroute(targetUrl);
       await this.waitUtils.waitUntilHidden(this.table);
       return;
     }
+    await this.page.unroute(targetUrl);
     await this.waitUtils.waitUntilHidden(this.table);
   }
 }

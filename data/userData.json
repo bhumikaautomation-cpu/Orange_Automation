@@ -32,7 +32,7 @@
     "error": "span.oxd-input-field-error-message",
     "textSpan": "span",
     "spinner": ".oxd-loading-spinner",
-    "pageHeading": "h6:not(header h6)",
+    "pageHeading": "h5, h6:not(header h6)",
     "tableCell": "[role='cell']",
     "checkboxInput": "input[type='checkbox']",
     "firstButton": "div > button:first-child",
@@ -59,7 +59,11 @@
   "menuBarName": "Topbar Menu",
   "headings": {
     "dashboard": "Dashboard",
+<<<<<<< HEAD
     "jobCategories": "Job Categories"
+=======
+    "systemUsers": "System Users"
+>>>>>>> fix/admin_usermanagement_centralized
   },
   "forms": {
     "addUser": {
@@ -75,6 +79,7 @@
     },
     "editUser": {
       "heading": "Edit User",
+<<<<<<< HEAD
       "fields": ["userRole", "employeeName", "status", "username"]
     },
     "addJobCategory": {
@@ -84,6 +89,14 @@
     "editJobCategory": {
       "heading": "Edit Job Category",
       "fields": ["name"]
+=======
+      "fields": [
+        "userRole",
+        "employeeName",
+        "status",
+        "username"
+      ]
+>>>>>>> fix/admin_usermanagement_centralized
     }
   },
   "buttons": {
@@ -174,7 +187,10 @@
     "requiredHint": "* Required",
     "noRecords": "No Records Found",
     "recordsFoundPattern": "\\(\\d+\\)\\s+Records?\\s+Found",
-    "autocompleteSkip": ["Searching", "No Records Found"],
+    "autocompleteSkip": [
+      "Searching",
+      "No Records Found"
+    ],
     "invalidEmployee": "Invalid",
     "shortUsername": "Should be at least 5 characters",
     "longUsername": "Should not exceed 40 characters",
