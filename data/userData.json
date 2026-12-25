@@ -59,11 +59,8 @@
   "menuBarName": "Topbar Menu",
   "headings": {
     "dashboard": "Dashboard",
-<<<<<<< HEAD
+    "systemUsers": "System Users",
     "jobCategories": "Job Categories"
-=======
-    "systemUsers": "System Users"
->>>>>>> fix/admin_usermanagement_centralized
   },
   "forms": {
     "addUser": {
@@ -79,24 +76,24 @@
     },
     "editUser": {
       "heading": "Edit User",
-<<<<<<< HEAD
-      "fields": ["userRole", "employeeName", "status", "username"]
-    },
-    "addJobCategory": {
-      "heading": "Add Job Category",
-      "fields": ["name"]
-    },
-    "editJobCategory": {
-      "heading": "Edit Job Category",
-      "fields": ["name"]
-=======
       "fields": [
         "userRole",
         "employeeName",
         "status",
         "username"
       ]
->>>>>>> fix/admin_usermanagement_centralized
+    },
+    "addJobCategory": {
+      "heading": "Add Job Category",
+      "fields": [
+        "name"
+      ]
+    },
+    "editJobCategory": {
+      "heading": "Edit Job Category",
+      "fields": [
+        "name"
+      ]
     }
   },
   "buttons": {

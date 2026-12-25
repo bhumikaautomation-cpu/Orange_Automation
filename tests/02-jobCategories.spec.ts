@@ -328,4 +328,56 @@ test.describe("OrangeHRM Admin - Job Categories Suite", () => {
   }) => {
     await jobCategoriesPage.verifyRecordsFoundCount();
   });
+
+  test("TC28 - Validate invalid URL and server error 500 handling", async ({
+    jobCategoriesPage,
+  }) => {
+    const testData = jobCategoriesPage.getTestData();
+    await jobCategoriesPage.verifyBrokenLink(testData.urls.brokenLink);
+    await jobCategoriesPage.verifyBrokenLink(
+      testData.pages.jobCategories.path,
+      testData.statusCodes.serverError,
+    );
+  });
+
+  test("TC29 - Validate bulk delete confirmation modal UI and close with X button", async ({
+    jobCategoriesPage,
+    categoryRecords,
+  }) => {
+    const createdCategoryNames = await categoryRecords(2);
+    await jobCategoriesPage.selectMultipleRecords(createdCategoryNames);
+    await jobCategoriesPage.clickDeleteSelected();
+    await jobCategoriesPage.verifyDeleteModalUI();
+    await jobCategoriesPage.closeDeleteModalWithX();
+    for (const createdCategoryName of createdCategoryNames) {
+      await jobCategoriesPage.verifyCategoryExistsInTable(createdCategoryName);
+    }
+  });
+
+  test("TC30 - Edit Job Category and delete edited Job Category cleanly", async ({
+    jobCategoriesPage,
+    categoryRecords,
+  }) => {
+    const createdCategoryNames = await categoryRecords(1);
+    for (const originalCategoryName of createdCategoryNames) {
+      const editedCategoryName =
+        await jobCategoriesPage.editCategory(originalCategoryName);
+      await jobCategoriesPage.verifyCategoryExistsInTable(editedCategoryName);
+      await jobCategoriesPage.deleteCategory(editedCategoryName);
+      await jobCategoriesPage.verifyCategoryNotInTable(editedCategoryName);
+    }
+  });
+
+  test("TC31 - Add Job Category with special characters and numbers and verify in list", async ({
+    jobCategoriesPage,
+  }) => {
+    const testData = jobCategoriesPage.getTestData();
+    const specialCategoryName = `${jobCategoriesPage.generateRandomText("jobCategory")}${testData.inputs.usernameSeparator}${testData.userSuffixes.first}`;
+    try {
+      await jobCategoriesPage.createCategory(specialCategoryName);
+      await jobCategoriesPage.verifyCategoryExistsInTable(specialCategoryName);
+    } finally {
+      await jobCategoriesPage.deleteRecordIfExists(specialCategoryName);
+    }
+  });
 });
