@@ -25,6 +25,9 @@ pipeline {
     environment {
         CI = 'true'
         TEST_ENV = "${params.ENVIRONMENT}"
+        WORKERS = '4'
+        ORANGEHRM = credentials('orangehrm-credentials')
+        ORANGEHRM_LOGIN_URL = credentials('orangehrm-login-url')
     }
 
     stages {
@@ -57,10 +60,11 @@ pipeline {
                     def grepFlag = params.GREP_TAG?.trim() ? "--grep \"${params.GREP_TAG.trim()}\"" : ''
 
                     catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
-                        sh "npx playwright test ${projectFlag} ${grepFlag}"
+                        sh "npx playwright test ${projectFlag} --workers=${env.WORKERS} ${grepFlag}"
                     }
                 }
             }
+
             post {
                 always {
                     junit allowEmptyResults: true, testResults: 'test-results/junit-report.xml'
