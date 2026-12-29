@@ -1,4 +1,5 @@
 {
+  "environment": "qa",
   "loginUrl": "ORANGEHRM_LOGIN_URL",
   "credentials": {
     "username": "ORANGEHRM_USR",
@@ -9,7 +10,6 @@
     "dashboard": "/dashboard/index",
     "admin": "/admin",
     "brokenLink": "/admin/brokenLinkTest",
-    "viewPhoto": "/pim/viewPhoto",
     "browserError": "error"
   },
   "api": {
@@ -68,12 +68,7 @@
     },
     "editUser": {
       "heading": "Edit User",
-      "fields": [
-        "userRole",
-        "employeeName",
-        "status",
-        "username"
-      ]
+      "fields": ["userRole", "employeeName", "status", "username"]
     }
   },
   "buttons": {
@@ -142,7 +137,6 @@
     "passwordMax": 64
   },
   "inputs": {
-    "employeeSearch": "e",
     "dropdownDefault": "-- Select --",
     "blank": "",
     "whitespace": "     ",
@@ -160,10 +154,7 @@
     "requiredHint": "* Required",
     "noRecords": "No Records Found",
     "recordsFoundPattern": "\\(\\d+\\)\\s+Records?\\s+Found",
-    "autocompleteSkip": [
-      "Searching",
-      "No Records Found"
-    ],
+    "autocompleteSkip": ["Searching", "No Records Found"],
     "invalidEmployee": "Invalid",
     "shortUsername": "Should be at least 5 characters",
     "longUsername": "Should not exceed 40 characters",

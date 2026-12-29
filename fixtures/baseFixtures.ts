@@ -1,6 +1,7 @@
 import { test as playwrightTest, Page } from "@playwright/test";
 import { LoginPage } from "../pages/LoginPage";
 import { AdminUsersPage } from "../pages/AdminUsersPage";
+import { TEST_KEYS } from "../pages/CommonPage";
 
 let sharedPage: Page;
 
@@ -29,7 +30,10 @@ export const test = playwrightTest.extend<FrameworkFixtures>({
 
   newUsers: async ({ adminUsersPage }, use) => {
     const testData = adminUsersPage.getTestData();
-    const sharedUsername = adminUsersPage.generateRandomText("username");
+    const sharedUsername = await adminUsersPage.generateRandomText(
+      TEST_KEYS.prefixes.usernamePrefix,
+    );
+
     const firstUser = await adminUsersPage.createUserRecordViaApi(
       sharedUsername +
         testData.inputs.usernameSeparator +

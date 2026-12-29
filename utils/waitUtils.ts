@@ -31,17 +31,11 @@ export class WaitUtils {
     return pageResponse;
   }
 
-  async reloadCurrentPage() {
-    await this.page.reload({ waitUntil: "domcontentloaded" });
-    await this.waitForDomContentLoaded();
-    await this.waitForPageLoad();
-  }
-
   async waitForUrlContains(urlPart: string) {
     await expect(this.page).toHaveURL(new RegExp(urlPart));
   }
 
-  hasUrlPart(urlPart: string) {
+  async hasUrlPart(urlPart: string): Promise<boolean> {
     return this.page.url().includes(urlPart);
   }
 
@@ -51,10 +45,6 @@ export class WaitUtils {
 
   async waitUntilHidden(targetLocator: Locator) {
     await expect(targetLocator).toBeHidden();
-  }
-
-  async waitForSpinnerToHide(spinnerLocator: Locator) {
-    await expect(spinnerLocator).toBeHidden();
   }
 
   async waitUntilEnabled(targetLocator: Locator) {

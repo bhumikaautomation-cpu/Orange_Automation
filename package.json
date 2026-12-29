@@ -1,9 +1,20 @@
 {
-  "name": "framework-task_20th-nov",
+  "name": "orangehrm-playwright-tests",
   "version": "1.0.0",
   "description": "",
   "main": "index.js",
-  "scripts": {},
+  "scripts": {
+    "test": "npx playwright test",
+    "test:headed": "npx playwright test --headed",
+    "test:debug": "npx playwright test --debug",
+    "test:smoke": "npx playwright test --grep @smoke",
+    "test:regression": "npx playwright test --grep @regression",
+    "test:chromium": "npx playwright test --project=chromium",
+    "test:firefox": "npx playwright test --project=firefox",
+    "test:webkit": "npx playwright test --project=webkit",
+    "typecheck": "tsc --noEmit",
+    "report": "npx playwright show-report"
+  },
   "keywords": [],
   "type": "commonjs",
   "devDependencies": {

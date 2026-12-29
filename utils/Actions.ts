@@ -38,7 +38,10 @@ export class Actions {
     this.waitUtils = new WaitUtils(page);
   }
 
-  findLocator(locatorType: LocatorType, elementName: string): Locator {
+  async findLocator(
+    locatorType: LocatorType,
+    elementName: string,
+  ): Promise<Locator> {
     const selectors = userData.selectors;
     const fieldGroup = this.page.locator(selectors.fieldGroup).filter({
       has: this.page
@@ -87,11 +90,12 @@ export class Actions {
       dialog: () => this.page.getByRole("dialog"),
       patternText: () => this.page.getByText(new RegExp(elementName)),
     };
-
     return locators[locatorType]();
   }
 
-  generateRandomText(prefixKey?: PrefixName) {
+  async generateRandomText(
+    prefixKey?: keyof typeof userData.prefixes,
+  ): Promise<string> {
     const randomLetters = Math.random().toString(36).slice(2, 6);
     const timestampDigits = String(Date.now()).slice(-2);
     const randomText = `${randomLetters}${timestampDigits}`;
@@ -102,7 +106,10 @@ export class Actions {
     return `${prefixText}${randomText}`;
   }
 
-  createTextWithLength(startText: string, targetLength: number) {
+  async createTextWithLength(
+    startText: string,
+    targetLength: number,
+  ): Promise<string> {
     return startText
       .padEnd(targetLength, userData.inputs.padCharacter)
       .slice(0, targetLength);
@@ -113,7 +120,7 @@ export class Actions {
     const shouldRetryNavigation =
       !pageResponse ||
       pageResponse.status() >= userData.statusCodes.serverError ||
-      this.waitUtils.hasUrlPart(userData.urls.browserError);
+      (await this.waitUtils.hasUrlPart(userData.urls.browserError));
 
     if (shouldRetryNavigation) {
       pageResponse = await this.waitUtils.navigateToUrl(targetUrl);
@@ -136,10 +143,10 @@ export class Actions {
   }
 
   async enterText(targetLocator: Locator, textToEnter: string) {
-    await this.waitUtils.waitUntilVisible(targetLocator);
     await targetLocator.clear();
     await targetLocator.click();
     await targetLocator.fill(textToEnter);
+    await targetLocator.blur();
   }
 
   apiUrl(apiEndpoint: string) {
@@ -192,6 +199,7 @@ export class Actions {
   }
 
   getTestData() {
+    const activeEnv = process.env.TEST_ENV || userData.environment;
     const loginUrl = process.env[userData.loginUrl] || "";
     const baseUrl = loginUrl.replace(userData.urls.login, "");
     const loginUsername = process.env[userData.credentials.username] || "";
@@ -199,6 +207,7 @@ export class Actions {
 
     return {
       ...userData,
+      activeEnv,
       requiredFields: userData.requiredFields as FieldName[],
       loginUrl: loginUrl,
       baseUrl: baseUrl,
