@@ -248,4 +248,77 @@ export class AdminUsersPage extends CommonPage {
       inputs.dropdownDefault,
     );
   }
+    async editUserPassword(username: string, newPassword: string) {
+    await this.openEditUserForm(username);
+    await this.toggleField(TEST_KEYS.fields.changePasswordCheckbox);
+    await this.enterField(TEST_KEYS.fields.passwordField, newPassword);
+    await this.enterField(TEST_KEYS.fields.confirmPasswordField, newPassword);
+    await this.saveAndReturnToList();
+  }
+
+  async searchByEmployeeName(employeeName: string) {
+    await this.openUsersPage();
+    await this.selectEmployeeName(employeeName);
+    await this.clickSearchButton();
+  }
+
+  async verifyPasswordFieldsVisible() {
+    await AssertUtils.verifyVisible(
+      await this.fieldByName(
+        TEST_KEYS.controlTypes.inputControl,
+        TEST_KEYS.fields.passwordField,
+      ),
+    );
+    await AssertUtils.verifyVisible(
+      await this.fieldByName(
+        TEST_KEYS.controlTypes.inputControl,
+        TEST_KEYS.fields.confirmPasswordField,
+      ),
+    );
+  }
+
+  async verifyPasswordFieldsHidden() {
+    await this.waitUtils.waitUntilHidden(
+      await this.fieldByName(
+        TEST_KEYS.controlTypes.inputControl,
+        TEST_KEYS.fields.passwordField,
+      ),
+    );
+    await this.waitUtils.waitUntilHidden(
+      await this.fieldByName(
+        TEST_KEYS.controlTypes.inputControl,
+        TEST_KEYS.fields.confirmPasswordField,
+      ),
+    );
+  }
+
+  async toggleSelectAllRows() {
+    await this.clickElement(await this.headerCheckbox());
+  }
+
+  async verifyUserWithPasswordLength(targetLength: number) {
+    const testData = this.getTestData();
+    const generatedUsername = await this.generateRandomText(
+      TEST_KEYS.prefixes.usernamePrefix,
+    );
+    const exactPassword = await this.createTextWithLength(
+      `${testData.prefixes.password}${testData.inputs.passwordNumberSuffix}`,
+      targetLength,
+    );
+    const createdUser = await this.createUserRecordViaApi(
+      generatedUsername,
+      exactPassword,
+    );
+    try {
+      await this.verifyUserExistsInTable(
+        createdUser.username,
+        testData.userDetails.created,
+      );
+    } finally {
+      await this.apiDelete(testData.api.users, [createdUser.id]);
+    }
+  }
+    async verifyRecordsFoundVisible() {
+    await AssertUtils.verifyVisible(await this.recordsFoundText());
+  }
 }

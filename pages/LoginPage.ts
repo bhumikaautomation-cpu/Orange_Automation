@@ -20,11 +20,13 @@ export class LoginPage extends Actions {
     await AssertUtils.verifyVisible(await this.usernameInput);
   }
 
-  async loginToApp(username: string, password: string) {
+   async loginToApp(username: string, password: string) {
     const { urls } = this.getTestData();
     await this.enterText(await this.usernameInput, username);
     await this.enterText(await this.passwordInput, password);
     await this.clickElement(await this.loginButton);
+    await this.waitUtils.waitForDomContentLoaded();
+    await this.waitUtils.waitForPageLoad();
     await this.waitUtils.waitForUrlContains(urls.dashboard);
     await this.dashboardPage.verifyDashboardLoaded();
   }

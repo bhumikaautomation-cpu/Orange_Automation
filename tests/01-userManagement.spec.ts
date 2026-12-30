@@ -594,4 +594,303 @@ test.describe("OrangeHRM Admin - User Management Suite", () => {
     const testData = adminUsersPage.getTestData();
     await adminUsersPage.verifyPageHeading(testData.headings.systemUsers);
   });
+
+    test("TC48 - Add new user through UI form and verify in list", async ({
+    adminUsersPage,
+  }) => {
+    const testData = adminUsersPage.getTestData();
+    const createdUsername = await adminUsersPage.createUser();
+    try {
+      await adminUsersPage.verifyUserExistsInTable(
+        createdUsername,
+        testData.userDetails.created,
+      );
+    } finally {
+      await adminUsersPage.deleteUser(createdUsername);
+    }
+  });
+
+  test("TC49 - Validate case-insensitive duplicate Username error on Add User form", async ({
+    adminUsersPage,
+    newUser,
+  }) => {
+    const testData = adminUsersPage.getTestData();
+    await adminUsersPage.clickAddButton();
+    await adminUsersPage.verifyFieldError(
+      TEST_KEYS.fields.usernameField,
+      newUser.toUpperCase(),
+      testData.messages.duplicateUsername,
+    );
+  });
+
+  test("TC50 - Validate blank Confirm Password error when Password is entered on Add User form", async ({
+    adminUsersPage,
+  }) => {
+    const testData = adminUsersPage.getTestData();
+    await adminUsersPage.clickAddButton();
+    await adminUsersPage.enterField(
+      TEST_KEYS.fields.passwordField,
+      await adminUsersPage.generateRandomText(
+        TEST_KEYS.prefixes.passwordPrefix,
+      ),
+    );
+    await adminUsersPage.verifyFieldError(
+      TEST_KEYS.fields.confirmPasswordField,
+      testData.inputs.blank,
+      testData.messages.passwordMismatch,
+    );
+  });
+
+  test("TC51 - Add user with exact 7-character minimum valid password and verify in list", async ({
+    adminUsersPage,
+  }) => {
+    const testData = adminUsersPage.getTestData();
+    await adminUsersPage.verifyUserWithPasswordLength(
+      testData.limits.passwordMin,
+    );
+  });
+
+  test("TC52 - Add user with exact 64-character maximum valid password and verify in list", async ({
+    adminUsersPage,
+  }) => {
+    const testData = adminUsersPage.getTestData();
+    await adminUsersPage.verifyUserWithPasswordLength(
+      testData.limits.passwordMax,
+    );
+  });
+
+  test("TC53 - Toggle Change Password checkbox shows and hides password fields on Edit User form", async ({
+    adminUsersPage,
+    newUser,
+  }) => {
+    await adminUsersPage.openEditUserForm(newUser);
+    await adminUsersPage.verifyPasswordFieldsHidden();
+    await adminUsersPage.toggleField(TEST_KEYS.fields.changePasswordCheckbox);
+    await adminUsersPage.verifyPasswordFieldsVisible();
+    await adminUsersPage.toggleField(TEST_KEYS.fields.changePasswordCheckbox);
+    await adminUsersPage.verifyPasswordFieldsHidden();
+  });
+
+  test("TC54 - Update password on Edit User form and save successfully", async ({
+    adminUsersPage,
+    newUser,
+  }) => {
+    const testData = adminUsersPage.getTestData();
+    const updatedPassword = await adminUsersPage.generateRandomText(
+      TEST_KEYS.prefixes.passwordPrefix,
+    );
+    await adminUsersPage.editUserPassword(newUser, updatedPassword);
+    await adminUsersPage.verifyUserExistsInTable(
+      newUser,
+      testData.userDetails.created,
+    );
+  });
+
+  test("TC55 - Save Edit User form keeping existing username does not show duplicate error", async ({
+    adminUsersPage,
+    newUser,
+  }) => {
+    const testData = adminUsersPage.getTestData();
+    await adminUsersPage.openEditUserForm(newUser);
+    await adminUsersPage.selectDropdown(
+      TEST_KEYS.fields.statusField,
+      testData.userDetails.edited.status,
+    );
+    await adminUsersPage.saveAndReturnToList();
+    await adminUsersPage.verifyUserExistsInTable(newUser, {
+      role: testData.userDetails.created.role,
+      status: testData.userDetails.edited.status,
+    });
+  });
+
+  test("TC56 - Validate maximum length Username error on Edit User form", async ({
+    adminUsersPage,
+    newUser,
+  }) => {
+    const testData = adminUsersPage.getTestData();
+    await adminUsersPage.openEditUserForm(newUser);
+    await adminUsersPage.verifyFieldError(
+      TEST_KEYS.fields.usernameField,
+      await adminUsersPage.createTextWithLength(
+        testData.prefixes.username,
+        testData.limits.usernameMax + 1,
+      ),
+      testData.messages.longUsername,
+    );
+  });
+
+  test("TC57 - Validate whitespace-only Username error on Edit User form", async ({
+    adminUsersPage,
+    newUser,
+  }) => {
+    const testData = adminUsersPage.getTestData();
+    await adminUsersPage.openEditUserForm(newUser);
+    await adminUsersPage.verifyFieldError(
+      TEST_KEYS.fields.usernameField,
+      testData.inputs.whitespace,
+      testData.messages.required,
+    );
+  });
+
+  test("TC58 - Validate invalid Employee Name error on Edit User form", async ({
+    adminUsersPage,
+    newUser,
+  }) => {
+    const testData = adminUsersPage.getTestData();
+    await adminUsersPage.openEditUserForm(newUser);
+    await adminUsersPage.verifyFieldError(
+      TEST_KEYS.fields.employeeNameField,
+      `${testData.inputs.invalidEmployeePrefix}${await adminUsersPage.generateRandomText()}`,
+      testData.messages.invalidEmployee,
+    );
+  });
+
+  test("TC59 - Validate Password missing lowercase letter error on Edit User form", async ({
+    adminUsersPage,
+    newUser,
+  }) => {
+    const testData = adminUsersPage.getTestData();
+    await adminUsersPage.openEditUserForm(newUser);
+    await adminUsersPage.toggleField(TEST_KEYS.fields.changePasswordCheckbox);
+    await adminUsersPage.verifyFieldError(
+      TEST_KEYS.fields.passwordField,
+      (
+        await adminUsersPage.generateRandomText(
+          TEST_KEYS.prefixes.passwordPrefix,
+        )
+      ).toUpperCase(),
+      testData.messages.missingLowercase,
+    );
+  });
+
+  test("TC60 - Validate Password missing number error on Edit User form", async ({
+    adminUsersPage,
+    newUser,
+  }) => {
+    const testData = adminUsersPage.getTestData();
+    await adminUsersPage.openEditUserForm(newUser);
+    await adminUsersPage.toggleField(TEST_KEYS.fields.changePasswordCheckbox);
+    await adminUsersPage.verifyFieldError(
+      TEST_KEYS.fields.passwordField,
+      testData.inputs.passwordWithoutNumber,
+      testData.messages.missingNumber,
+    );
+  });
+
+  test("TC61 - Validate Password with spaces error on Edit User form", async ({
+    adminUsersPage,
+    newUser,
+  }) => {
+    const testData = adminUsersPage.getTestData();
+    await adminUsersPage.openEditUserForm(newUser);
+    await adminUsersPage.toggleField(TEST_KEYS.fields.changePasswordCheckbox);
+    await adminUsersPage.verifyFieldError(
+      TEST_KEYS.fields.passwordField,
+      `${testData.inputs.passwordWithSpacePrefix}${await adminUsersPage.generateRandomText()}`,
+      testData.messages.passwordSpaces,
+    );
+  });
+
+  test("TC62 - Validate maximum length Password error on Edit User form", async ({
+    adminUsersPage,
+    newUser,
+  }) => {
+    const testData = adminUsersPage.getTestData();
+    await adminUsersPage.openEditUserForm(newUser);
+    await adminUsersPage.toggleField(TEST_KEYS.fields.changePasswordCheckbox);
+    await adminUsersPage.verifyFieldError(
+      TEST_KEYS.fields.passwordField,
+      await adminUsersPage.createTextWithLength(
+        `${testData.prefixes.password}${testData.inputs.passwordNumberSuffix}`,
+        testData.limits.passwordMax + 1,
+      ),
+      testData.messages.longPassword,
+    );
+  });
+
+  test("TC63 - Search user by Employee Name returns matching record", async ({
+    adminUsersPage,
+    newUser,
+  }) => {
+    const testData = adminUsersPage.getTestData();
+    const employee = await adminUsersPage.getDefaultEmployee();
+    await adminUsersPage.searchByEmployeeName(employee.fullName);
+    await adminUsersPage.verifyUserRowDetails(
+      newUser,
+      testData.userDetails.created,
+    );
+  });
+
+  test("TC64 - Search user with combined Username, User Role, and Status filters", async ({
+    adminUsersPage,
+    newUser,
+  }) => {
+    const testData = adminUsersPage.getTestData();
+    await adminUsersPage.searchWithFilters(
+      newUser,
+      testData.userDetails.created.role,
+      testData.userDetails.created.status,
+    );
+    await adminUsersPage.verifyTableRowCount(1);
+    await adminUsersPage.verifyUserRowDetails(
+      newUser,
+      testData.userDetails.created,
+    );
+  });
+
+  test("TC65 - Search user is case-insensitive on Username filter", async ({
+    adminUsersPage,
+    newUser,
+  }) => {
+    const testData = adminUsersPage.getTestData();
+    await adminUsersPage.searchByUsername(newUser.toUpperCase());
+    await adminUsersPage.verifyUserRowDetails(
+      newUser,
+      testData.userDetails.created,
+    );
+  });
+
+  test("TC66 - Search with empty filters displays Records Found banner", async ({
+    adminUsersPage,
+  }) => {
+    const testData = adminUsersPage.getTestData();
+    await adminUsersPage.searchByUsername(testData.inputs.blank);
+    await adminUsersPage.verifyRecordsFoundVisible();
+  });
+
+  test("TC67 - Delete Selected button appears only when at least one row is selected", async ({
+    adminUsersPage,
+    newUser,
+  }) => {
+    await adminUsersPage.searchByUsername(newUser);
+    await adminUsersPage.waitUtils.waitUntilHidden(
+      await adminUsersPage.buttonByName(TEST_KEYS.buttons.deleteSelectedButton),
+    );
+    await adminUsersPage.selectRowCheckbox(newUser);
+    await adminUsersPage.waitUtils.waitUntilVisible(
+      await adminUsersPage.buttonByName(TEST_KEYS.buttons.deleteSelectedButton),
+    );
+    await adminUsersPage.toggleSelectAllRows();
+    await adminUsersPage.waitUtils.waitUntilHidden(
+      await adminUsersPage.buttonByName(TEST_KEYS.buttons.deleteSelectedButton),
+    );
+  });
+
+    test("TC68 - Select-all header checkbox toggles selection on filtered user rows", async ({
+    adminUsersPage,
+    newUsers,
+  }) => {
+    await adminUsersPage.searchSharedUserGroup();
+    for (const createdUsername of newUsers) {
+      await adminUsersPage.verifyRecordExists(createdUsername);
+    }
+    await adminUsersPage.toggleSelectAllRows();
+    await adminUsersPage.waitUtils.waitUntilVisible(
+      await adminUsersPage.buttonByName(TEST_KEYS.buttons.deleteSelectedButton),
+    );
+    await adminUsersPage.toggleSelectAllRows();
+    await adminUsersPage.waitUtils.waitUntilHidden(
+      await adminUsersPage.buttonByName(TEST_KEYS.buttons.deleteSelectedButton),
+    );
+  });
 });

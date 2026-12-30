@@ -17,6 +17,14 @@ export const TEST_KEYS = {
     dropdownControl: "dropdown",
     inputControl: "input",
   },
+  locatorTypes: {
+    headerCheckboxLocator: "headerCheckbox",
+    exactOptionLocator: "exactOption",
+    allOptionsLocator: "allOptions",
+  },
+  buttons: {
+    deleteSelectedButton: "deleteSelected",
+  },
   pages: {
     usersPage: "users",
   },
@@ -70,9 +78,14 @@ export class CommonPage extends Actions {
   menuItemByName = async (menuItemLabel: string) =>
     await this.findLocator("menuitem", menuItemLabel);
   optionByName = async (optionLabel: string) =>
-    await this.findLocator("option", optionLabel);
+    await this.findLocator(
+      TEST_KEYS.locatorTypes.exactOptionLocator,
+      optionLabel,
+    );
   autocompleteOptions = async () =>
-    (await this.findLocator("option", "")).filter({
+    (
+      await this.findLocator(TEST_KEYS.locatorTypes.allOptionsLocator, "")
+    ).filter({
       hasNotText: new RegExp(
         this.getTestData().messages.autocompleteSkip.join("|"),
       ),
@@ -133,6 +146,8 @@ export class CommonPage extends Actions {
     await this.buttonByName("cancelDelete");
   confirmDialogDeleteButton = async () =>
     await this.buttonByName("confirmDelete");
+  headerCheckbox = async () =>
+    await this.findLocator(TEST_KEYS.locatorTypes.headerCheckboxLocator, "");
 
   async getDefaultEmployee() {
     if (!CommonPage.cachedEmployee) {
@@ -154,16 +169,16 @@ export class CommonPage extends Actions {
     return CommonPage.cachedEmployee;
   }
 
-  async createUserRecordViaApi(username?: string) {
+  async createUserRecordViaApi(username?: string, customPassword?: string) {
     const testData = this.getTestData();
     if (!username) {
       username = await this.generateRandomText(
         TEST_KEYS.prefixes.usernamePrefix,
       );
     }
-    const password = await this.generateRandomText(
-      TEST_KEYS.prefixes.passwordPrefix,
-    );
+    const password =
+      customPassword ??
+      (await this.generateRandomText(TEST_KEYS.prefixes.passwordPrefix));
     const employee = await this.getDefaultEmployee();
 
     const response = await this.apiPost(testData.api.users, {
@@ -177,10 +192,15 @@ export class CommonPage extends Actions {
   }
 
   async openPageByUrl(pageKey: PageName) {
-    const pagePath = this.getTestData().pages[pageKey].path;
+    const testData = this.getTestData();
+    const pagePath = testData.pages[pageKey].path;
     await this.resetPageState();
     if (!(await this.waitUtils.hasUrlPart(pagePath))) {
+      const usersResponse = this.waitUtils.waitForApiResponse(
+        testData.api.users,
+      );
       await this.openPath(pagePath);
+      await usersResponse;
     }
     await this.waitForTableReady();
   }
@@ -250,7 +270,7 @@ export class CommonPage extends Actions {
           (rowElement) =>
             rowElement
               .querySelectorAll(evaluationArguments.cellSelector)
-              [evaluationArguments.columnIndex]?.textContent?.trim() ?? "",
+            [evaluationArguments.columnIndex]?.textContent?.trim() ?? "",
         ),
       {
         columnIndex: targetColumnIndex,
@@ -260,14 +280,12 @@ export class CommonPage extends Actions {
   }
 
   async isListSorted(values: string[], isAscending: boolean): Promise<boolean> {
-    const sortedCopy = [...values].sort((firstValue, secondValue) => {
-      const result = firstValue.localeCompare(secondValue, undefined, {
-        sensitivity: "base",
-        numeric: true,
-      });
-      return isAscending ? result : -result;
-    });
-    return JSON.stringify(values) === JSON.stringify(sortedCopy);
+    const normalizedValues = values.join("\n").toLowerCase().split("\n");
+    const sortedValues = [...normalizedValues].sort();
+    if (!isAscending) {
+      sortedValues.reverse();
+    }
+    return JSON.stringify(normalizedValues) === JSON.stringify(sortedValues);
   }
 
   async enterField(fieldKey: FieldName, valueToEnter: string) {
@@ -292,19 +310,17 @@ export class CommonPage extends Actions {
       const employee = await this.getDefaultEmployee();
       targetFullName = employee.fullName;
     }
-    await this.enterField(TEST_KEYS.fields.employeeNameField, targetFullName);
+    const employeeInput = await this.fieldByName(
+      TEST_KEYS.controlTypes.inputControl,
+      TEST_KEYS.fields.employeeNameField,
+    );
+    await this.typeAutocompleteText(employeeInput, targetFullName);
     await this.waitUtils.waitForNonEmptyList(await this.autocompleteOptions());
     const exactOption = await this.optionByName(targetFullName);
     const optionCount = await this.waitUtils.getMatchCount(exactOption);
     AssertUtils.verifyBooleanEquals(optionCount === 1, true);
     await this.clickElement(exactOption);
-    await this.waitUtils.waitForInputValue(
-      await this.fieldByName(
-        TEST_KEYS.controlTypes.inputControl,
-        TEST_KEYS.fields.employeeNameField,
-      ),
-      targetFullName,
-    );
+    await this.waitUtils.waitForInputValue(employeeInput, targetFullName);
   }
 
   async clickAddButton() {
@@ -348,10 +364,12 @@ export class CommonPage extends Actions {
   }
 
   async openEditRecord(recordText: string, fieldKey: FieldName) {
+    await this.waitForLoader();
     await this.clickElement(await this.editIcon(recordText));
+    await this.waitUtils.waitForUrlContains("saveSystemUser");
     await this.waitForLoader();
     await this.waitUtils.waitForInputValue(
-      await this.fieldByName("input", fieldKey),
+      await this.fieldByName(TEST_KEYS.controlTypes.inputControl, fieldKey),
       recordText,
     );
   }

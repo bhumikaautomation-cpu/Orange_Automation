@@ -37,7 +37,8 @@
     "lastButton": "div > button:last-child",
     "sortIcon": ".oxd-table-header-sort-icon",
     "sortOptionItem": "li",
-    "button": "button"
+    "button": "button",
+    "headerCheckbox": "[role='columnheader'] label:has(input[type='checkbox'])"
   },
   "pages": {
     "users": {
@@ -68,7 +69,12 @@
     },
     "editUser": {
       "heading": "Edit User",
-      "fields": ["userRole", "employeeName", "status", "username"]
+      "fields": [
+        "userRole",
+        "employeeName",
+        "status",
+        "username"
+      ]
     }
   },
   "buttons": {
@@ -154,7 +160,10 @@
     "requiredHint": "* Required",
     "noRecords": "No Records Found",
     "recordsFoundPattern": "\\(\\d+\\)\\s+Records?\\s+Found",
-    "autocompleteSkip": ["Searching", "No Records Found"],
+    "autocompleteSkip": [
+      "Searching",
+      "No Records Found"
+    ],
     "invalidEmployee": "Invalid",
     "shortUsername": "Should be at least 5 characters",
     "longUsername": "Should not exceed 40 characters",

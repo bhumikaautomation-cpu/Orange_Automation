@@ -17,7 +17,8 @@ export type LocatorType =
   | "link"
   | "menu"
   | "menuitem"
-  | "option"
+  | "exactOption"
+  | "allOptions"
   | "text"
   | "placeholder"
   | "headerTitle"
@@ -26,6 +27,7 @@ export type LocatorType =
   | "table"
   | "tableHeaders"
   | "tableRows"
+  | "headerCheckbox"
   | "dialog"
   | "patternText";
 
@@ -60,8 +62,10 @@ export class Actions {
           .getByText(elementName, { exact: true }),
       menuitem: () =>
         this.page.getByRole("menuitem", { name: elementName, exact: true }),
-      option: () =>
+      exactOption: () =>
         this.page.getByRole("option", { name: elementName, exact: true }),
+      allOptions: () => this.page.getByRole("option"),
+
       text: () => this.page.getByText(elementName, { exact: true }),
       placeholder: () =>
         this.page.getByPlaceholder(elementName, { exact: true }),
@@ -89,6 +93,7 @@ export class Actions {
           .filter({ has: this.page.getByRole("cell") }),
       dialog: () => this.page.getByRole("dialog"),
       patternText: () => this.page.getByText(new RegExp(elementName)),
+      headerCheckbox: () => this.page.locator(selectors.headerCheckbox),
     };
     return locators[locatorType]();
   }
@@ -147,6 +152,12 @@ export class Actions {
     await targetLocator.click();
     await targetLocator.fill(textToEnter);
     await targetLocator.blur();
+  }
+
+    async typeAutocompleteText(targetLocator: Locator, textToEnter: string) {
+    await targetLocator.clear();
+    await targetLocator.click();
+    await targetLocator.pressSequentially(textToEnter);
   }
 
   apiUrl(apiEndpoint: string) {

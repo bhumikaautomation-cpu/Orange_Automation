@@ -32,7 +32,7 @@ export class WaitUtils {
   }
 
   async waitForUrlContains(urlPart: string) {
-    await expect(this.page).toHaveURL(new RegExp(urlPart));
+    await this.page.waitForURL(new RegExp(urlPart), { waitUntil: "commit" });
   }
 
   async hasUrlPart(urlPart: string): Promise<boolean> {
@@ -44,7 +44,7 @@ export class WaitUtils {
   }
 
   async waitUntilHidden(targetLocator: Locator) {
-    await expect(targetLocator).toBeHidden();
+    await targetLocator.waitFor({ state: "hidden" });
   }
 
   async waitUntilEnabled(targetLocator: Locator) {
@@ -55,7 +55,13 @@ export class WaitUtils {
     await expect(targetLocator).toBeChecked();
   }
 
-  async waitForInputValue(targetLocator: Locator, expectedValue: string) {
+  async waitForApiResponse(urlPart: string) {
+    await this.page.waitForResponse((response) =>
+      response.url().includes(urlPart),
+    );
+  }
+
+    async waitForInputValue(targetLocator: Locator, expectedValue: string) {
     await expect(targetLocator).toHaveValue(expectedValue);
   }
 
@@ -76,5 +82,9 @@ export class WaitUtils {
 
   async getMatchCount(targetLocator: Locator) {
     return await targetLocator.count();
+  }
+
+    async waitForText(targetLocator: Locator, expectedText: string) {
+    await expect(targetLocator).toHaveText(expectedText);
   }
 }
