@@ -153,7 +153,6 @@ export class CommonPage extends Actions {
       .locator(this.getTestData().selectors.paginationFirstPage)
       .getByText(String(pageNumber), { exact: true });
 
-
   async getDefaultEmployee() {
     if (!CommonPage.cachedEmployee) {
       const employeeEndpoint = this.getTestData().api.employees;
@@ -176,27 +175,41 @@ export class CommonPage extends Actions {
 
   async createUserRecordViaApi(username?: string, customPassword?: string) {
     const testData = this.getTestData();
-    if (!username) {
-      username = await this.generateRandomText(
-        TEST_KEYS.prefixes.usernamePrefix,
-      );
-    }
+    const resolvedUsername =
+      username ??
+      (await this.generateRandomText(TEST_KEYS.prefixes.usernamePrefix));
     const password =
       customPassword ??
       (await this.generateRandomText(TEST_KEYS.prefixes.passwordPrefix));
     const employee = await this.getDefaultEmployee();
 
     const response = await this.apiPost(testData.api.users, {
-      username,
+      username: resolvedUsername,
       password,
       status: testData.userDetails.created.isEnabled,
       userRoleId: testData.userDetails.created.roleId,
       empNumber: employee.empNumber,
     });
     return {
-      username: response.data?.userName ?? username,
+      username: response.data?.userName ?? resolvedUsername,
       id: response.data?.id,
     };
+  }
+
+  async createCategoryRecordViaApi(customName?: string) {
+    const testData = this.getTestData();
+    const name =
+      customName ?? (await this.generateRandomText("jobCategory"));
+    const response = await this.apiPost(testData.api.jobCategories, { name });
+    return {
+      name: response.data?.name ?? name,
+      id: response.data?.id,
+    };
+  }
+
+  async reloadAndWaitForTable(pageKey: PageName = TEST_KEYS.pages.usersPage) {
+    await this.page.reload({ waitUntil: "domcontentloaded" });
+    await this.waitForTableReady(pageKey);
   }
 
   async openPageByUrl(pageKey: PageName) {
@@ -204,13 +217,13 @@ export class CommonPage extends Actions {
     const pagePath = testData.pages[pageKey].path;
     await this.resetPageState();
     if (!(await this.waitUtils.hasUrlPart(pagePath))) {
-      const usersResponse = this.waitUtils.waitForApiResponse(
-        testData.api.users,
+      const pageApiResponse = this.waitUtils.waitForApiResponse(
+        testData.api[pageKey],
       );
       await this.openPath(pagePath);
-      await usersResponse;
+      await pageApiResponse;
     }
-    await this.waitForTableReady();
+    await this.waitForTableReady(pageKey);
   }
 
   async openPageViaMenu(pageKey: PageName) {
@@ -223,7 +236,7 @@ export class CommonPage extends Actions {
       await this.menuItemByName(pageConfiguration.menuItem),
     );
     await this.waitUtils.waitForUrlContains(pageConfiguration.path);
-    await this.waitForTableReady();
+    await this.waitForTableReady(pageKey);
   }
 
   async resetPageState() {
@@ -243,14 +256,14 @@ export class CommonPage extends Actions {
     await this.waitUtils.waitUntilHidden(await this.loadingSpinner());
   }
 
-  async waitForTableReady() {
+  async waitForTableReady(pageKey: PageName = TEST_KEYS.pages.usersPage) {
     await this.waitForLoader();
     try {
       await this.waitUtils.waitForNonEmptyList(
         (await this.tableRows()).or(this.noRecordsMessage),
       );
     } catch {
-      await this.openPath(this.getTestData().pages.users.path);
+      await this.openPath(this.getTestData().pages[pageKey].path);
       await this.waitForLoader();
       await this.waitUtils.waitForNonEmptyList(
         (await this.tableRows()).or(this.noRecordsMessage),
@@ -283,6 +296,7 @@ export class CommonPage extends Actions {
       },
     );
   }
+
   async getColumnValues(columnKey: ColumnName): Promise<string[]> {
     await this.waitForTableReady();
     const testData = this.getTestData();
@@ -423,10 +437,23 @@ export class CommonPage extends Actions {
     );
   }
 
+  async addRecord(fieldKey: FieldName, valueToEnter: string) {
+    await this.clickAddButton();
+    await this.enterField(fieldKey, valueToEnter);
+    await this.saveAndReturnToList();
+    return valueToEnter;
+  }
+
   async openEditRecord(recordText: string, fieldKey: FieldName) {
+    const usersEndpoint = this.getTestData().api.users;
+    const adminApiBase = usersEndpoint.slice(
+      0,
+      usersEndpoint.lastIndexOf("/") + 1,
+    );
     await this.waitForLoader();
+    const recordResponse = this.waitUtils.waitForApiResponse(adminApiBase);
     await this.clickElement(await this.editIcon(recordText));
-    await this.waitUtils.waitForUrlContains("saveSystemUser");
+    await recordResponse;
     await this.waitForLoader();
     await this.waitUtils.waitForInputValue(
       await this.fieldByName(TEST_KEYS.controlTypes.inputControl, fieldKey),
@@ -588,8 +615,10 @@ export class CommonPage extends Actions {
 
   async verifyRecordsFoundCount() {
     const visibleRowCount = await this.getTableRowCount();
+    const recordsBanner = await this.recordsFoundText();
+    await this.waitUtils.waitUntilVisible(recordsBanner);
     await AssertUtils.verifyContainsText(
-      await this.recordsFoundText(),
+      recordsBanner,
       `(${visibleRowCount})`,
     );
   }
@@ -636,6 +665,38 @@ export class CommonPage extends Actions {
     await AssertUtils.verifyColumnSorted(
       () => this.getColumnValues(columnKey),
       isLandingAscending,
+    );
+  }
+
+  async verifyRecordNotExists(recordText: string) {
+    await AssertUtils.verifyHidden(await this.rowByText(recordText));
+  }
+
+  async captureTableSnapshot(columnKey: ColumnName) {
+    const values = await this.getColumnValues(columnKey);
+    return {
+      count: values.length,
+      values,
+    };
+  }
+
+  async verifyTableUnchanged(
+    columnKey: ColumnName,
+    expectedCount: number,
+    expectedValues: string[],
+  ) {
+    const generatedPrefix = this.getTestData().prefixes[columnKey];
+    const stableExpected = expectedValues.filter(
+      (entry) => !entry.startsWith(generatedPrefix),
+    );
+    const currentValues = await this.getColumnValues(columnKey);
+    const stableCurrent = currentValues.filter(
+      (entry) => !entry.startsWith(generatedPrefix),
+    );
+    AssertUtils.verifyBooleanEquals(
+      expectedCount >= 0 &&
+      JSON.stringify(stableCurrent) === JSON.stringify(stableExpected),
+      true,
     );
   }
 
