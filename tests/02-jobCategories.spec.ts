@@ -32,7 +32,7 @@ test.describe("OrangeHRM Admin - Job Categories Suite", () => {
     await jobCategoriesPage.clickAddButton();
     await jobCategoriesPage.verifyFieldError(
       "name",
-      jobCategoriesPage.createTextWithLength(
+      await jobCategoriesPage.createTextWithLength(
         testData.prefixes.jobCategory,
         testData.limits.categoryMax + 1,
       ),
@@ -198,7 +198,7 @@ test.describe("OrangeHRM Admin - Job Categories Suite", () => {
 
     await jobCategoriesPage.verifyTableUnchanged(
       "jobCategory",
-      "jobCategory",
+      tableSnapshot.count,
       tableSnapshot.values,
     );
     await jobCategoriesPage.verifyCategoryNotInTable(unsavedCategoryName);
@@ -217,9 +217,10 @@ test.describe("OrangeHRM Admin - Job Categories Suite", () => {
 
     await jobCategoriesPage.verifyTableUnchanged(
       "jobCategory",
-      "jobCategory",
+      tableSnapshot.count,
       tableSnapshot.values,
     );
+
     await jobCategoriesPage.verifyCategoryExistsInTable(createdCategoryName);
     await jobCategoriesPage.verifyCategoryNotInTable(unsavedCategoryName);
   });
@@ -269,7 +270,7 @@ test.describe("OrangeHRM Admin - Job Categories Suite", () => {
     await jobCategoriesPage.openEditCategoryForm(createdCategoryName);
     await jobCategoriesPage.verifyFieldError(
       "name",
-      jobCategoriesPage.createTextWithLength(
+      await jobCategoriesPage.createTextWithLength(
         testData.prefixes.jobCategory,
         testData.limits.categoryMax + 1,
       ),
@@ -296,9 +297,10 @@ test.describe("OrangeHRM Admin - Job Categories Suite", () => {
     jobCategoriesPage,
   }) => {
     const testData = jobCategoriesPage.getTestData();
-    const exactLengthCategoryName = jobCategoriesPage.createExactLengthCategory(
-      testData.limits.categoryMax,
-    );
+    const exactLengthCategoryName =
+      await jobCategoriesPage.createExactLengthCategory(
+        testData.limits.categoryMax,
+      );
     try {
       await jobCategoriesPage.createCategory(exactLengthCategoryName);
       await jobCategoriesPage.verifyCategoryExistsInTable(
@@ -372,7 +374,7 @@ test.describe("OrangeHRM Admin - Job Categories Suite", () => {
     jobCategoriesPage,
   }) => {
     const testData = jobCategoriesPage.getTestData();
-    const specialCategoryName = `${jobCategoriesPage.generateRandomText("jobCategory")}${testData.inputs.usernameSeparator}${testData.userSuffixes.first}`;
+    const specialCategoryName = `${await jobCategoriesPage.generateRandomText("jobCategory")}${testData.inputs.usernameSeparator}${testData.userSuffixes.first}`;
     try {
       await jobCategoriesPage.createCategory(specialCategoryName);
       await jobCategoriesPage.verifyCategoryExistsInTable(specialCategoryName);

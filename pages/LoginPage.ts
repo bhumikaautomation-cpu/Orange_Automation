@@ -17,14 +17,16 @@ export class LoginPage extends Actions {
   async openLoginPage() {
     const { loginUrl } = this.getTestData();
     await this.openUrl(loginUrl);
-    await AssertUtils.verifyVisible(this.usernameInput);
+    await AssertUtils.verifyVisible(await this.usernameInput);
   }
 
-  async loginToApp(username: string, password: string) {
+   async loginToApp(username: string, password: string) {
     const { urls } = this.getTestData();
-    await this.enterText(this.usernameInput, username);
-    await this.enterText(this.passwordInput, password);
-    await this.clickElement(this.loginButton);
+    await this.enterText(await this.usernameInput, username);
+    await this.enterText(await this.passwordInput, password);
+    await this.clickElement(await this.loginButton);
+    await this.waitUtils.waitForDomContentLoaded();
+    await this.waitUtils.waitForPageLoad();
     await this.waitUtils.waitForUrlContains(urls.dashboard);
     await this.dashboardPage.verifyDashboardLoaded();
   }

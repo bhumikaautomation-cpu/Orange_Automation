@@ -1,4 +1,5 @@
 {
+  "environment": "qa",
   "loginUrl": "ORANGEHRM_LOGIN_URL",
   "credentials": {
     "username": "ORANGEHRM_USR",
@@ -9,14 +10,12 @@
     "dashboard": "/dashboard/index",
     "admin": "/admin",
     "brokenLink": "/admin/brokenLinkTest",
-    "viewPhoto": "/pim/viewPhoto",
     "browserError": "error"
   },
-  "apiPrefix": "/web/index.php",
   "api": {
-    "users": "/api/v2/admin/users",
-    "jobCategories": "/api/v2/admin/job-categories",
-    "employees": "/api/v2/pim/employees?limit=1"
+    "users": "/web/index.php/api/v2/admin/users",
+    "jobCategories": "/web/index.php/api/v2/admin/job-categories",
+    "employees": "/web/index.php/api/v2/pim/employees?limit=1"
   },
   "statusCodes": {
     "notFound": 404,
@@ -39,7 +38,9 @@
     "lastButton": "div > button:last-child",
     "sortIcon": ".oxd-table-header-sort-icon",
     "sortOptionItem": "li",
-    "button": "button"
+    "button": "button",
+    "headerCheckbox": "[role='columnheader'] label:has(input[type='checkbox'])",
+    "paginationFirstPage": "nav[aria-label='Pagination Navigation'] > ul > li > button"
   },
   "pages": {
     "users": {
@@ -155,8 +156,9 @@
     "jobCategory": "BtestJobCategory@"
   },
   "userSuffixes": {
-    "first": "123#",
-    "second": "aaa_"
+    "first": "123_",
+    "second": "aaa_",
+    "special": "-@_"
   },
   "limits": {
     "usernameMin": 5,
@@ -166,7 +168,6 @@
     "categoryMax": 50
   },
   "inputs": {
-    "employeeSearch": "e",
     "dropdownDefault": "-- Select --",
     "blank": "",
     "whitespace": "     ",

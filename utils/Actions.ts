@@ -17,7 +17,8 @@ export type LocatorType =
   | "link"
   | "menu"
   | "menuitem"
-  | "option"
+  | "exactOption"
+  | "allOptions"
   | "text"
   | "placeholder"
   | "headerTitle"
@@ -26,6 +27,7 @@ export type LocatorType =
   | "table"
   | "tableHeaders"
   | "tableRows"
+  | "headerCheckbox"
   | "dialog"
   | "patternText";
 
@@ -38,7 +40,10 @@ export class Actions {
     this.waitUtils = new WaitUtils(page);
   }
 
-  findLocator(locatorType: LocatorType, elementName: string): Locator {
+  async findLocator(
+    locatorType: LocatorType,
+    elementName: string,
+  ): Promise<Locator> {
     const selectors = userData.selectors;
     const fieldGroup = this.page.locator(selectors.fieldGroup).filter({
       has: this.page
@@ -57,8 +62,10 @@ export class Actions {
           .getByText(elementName, { exact: true }),
       menuitem: () =>
         this.page.getByRole("menuitem", { name: elementName, exact: true }),
-      option: () =>
+      exactOption: () =>
         this.page.getByRole("option", { name: elementName, exact: true }),
+      allOptions: () => this.page.getByRole("option"),
+
       text: () => this.page.getByText(elementName, { exact: true }),
       placeholder: () =>
         this.page.getByPlaceholder(elementName, { exact: true }),
@@ -86,12 +93,14 @@ export class Actions {
           .filter({ has: this.page.getByRole("cell") }),
       dialog: () => this.page.getByRole("dialog"),
       patternText: () => this.page.getByText(new RegExp(elementName)),
+      headerCheckbox: () => this.page.locator(selectors.headerCheckbox),
     };
-
     return locators[locatorType]();
   }
 
-  generateRandomText(prefixKey?: PrefixName) {
+  async generateRandomText(
+    prefixKey?: keyof typeof userData.prefixes,
+  ): Promise<string> {
     const randomLetters = Math.random().toString(36).slice(2, 6);
     const timestampDigits = String(Date.now()).slice(-2);
     const randomText = `${randomLetters}${timestampDigits}`;
@@ -102,7 +111,10 @@ export class Actions {
     return `${prefixText}${randomText}`;
   }
 
-  createTextWithLength(startText: string, targetLength: number) {
+  async createTextWithLength(
+    startText: string,
+    targetLength: number,
+  ): Promise<string> {
     return startText
       .padEnd(targetLength, userData.inputs.padCharacter)
       .slice(0, targetLength);
@@ -113,7 +125,7 @@ export class Actions {
     const shouldRetryNavigation =
       !pageResponse ||
       pageResponse.status() >= userData.statusCodes.serverError ||
-      this.waitUtils.hasUrlPart(userData.urls.browserError);
+      (await this.waitUtils.hasUrlPart(userData.urls.browserError));
 
     if (shouldRetryNavigation) {
       pageResponse = await this.waitUtils.navigateToUrl(targetUrl);
@@ -136,15 +148,21 @@ export class Actions {
   }
 
   async enterText(targetLocator: Locator, textToEnter: string) {
-    await this.waitUtils.waitUntilVisible(targetLocator);
     await targetLocator.clear();
     await targetLocator.click();
     await targetLocator.fill(textToEnter);
+    await targetLocator.blur();
+  }
+
+  async typeAutocompleteText(targetLocator: Locator, textToEnter: string) {
+    await targetLocator.clear();
+    await targetLocator.click();
+    await targetLocator.pressSequentially(textToEnter);
   }
 
   apiUrl(apiEndpoint: string) {
     const currentOrigin = new URL(this.page.url()).origin;
-    return `${currentOrigin}${userData.apiPrefix}${apiEndpoint}`;
+    return `${currentOrigin}${apiEndpoint}`;
   }
 
   async apiGet(apiEndpoint: string) {
@@ -170,7 +188,13 @@ export class Actions {
         data: requestBody,
       });
     }
-    return await apiResponse.json();
+    const responseBody = await apiResponse.json();
+    if (!apiResponse.ok()) {
+      throw new Error(
+        `POST ${apiEndpoint} failed (${apiResponse.status()}): ${JSON.stringify(responseBody)}`,
+      );
+    }
+    return responseBody;
   }
 
   async apiDelete(apiEndpoint: string, recordIds: (number | undefined)[]) {
@@ -192,6 +216,7 @@ export class Actions {
   }
 
   getTestData() {
+    const activeEnv = process.env.TEST_ENV || userData.environment;
     const loginUrl = process.env[userData.loginUrl] || "";
     const baseUrl = loginUrl.replace(userData.urls.login, "");
     const loginUsername = process.env[userData.credentials.username] || "";
@@ -199,6 +224,7 @@ export class Actions {
 
     return {
       ...userData,
+      activeEnv,
       requiredFields: userData.requiredFields as FieldName[],
       loginUrl: loginUrl,
       baseUrl: baseUrl,

@@ -5,17 +5,19 @@ export class JobCategoriesPage extends CommonPage {
     await this.openPageByUrl("jobCategories");
   }
 
-  createExactLengthCategory(length: number) {
-    return this.createTextWithLength(
-      this.generateRandomText("jobCategory"),
+  async createExactLengthCategory(length: number) {
+    return await this.createTextWithLength(
+      await this.generateRandomText("jobCategory"),
       length,
     );
   }
 
-  async createCategory(name = this.generateRandomText("jobCategory")) {
-    await this.openJobCategoriesPage();
-    return await this.addRecord("name", name);
+  async createCategory(name?: string) {
+    const categoryName =
+      name ?? (await this.generateRandomText("jobCategory"));
+    return await this.addRecord("name", categoryName);
   }
+
 
   async openEditCategoryForm(name: string) {
     await this.openJobCategoriesPage();

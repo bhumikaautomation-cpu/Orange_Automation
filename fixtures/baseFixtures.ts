@@ -32,26 +32,30 @@ export const test = playwrightTest.extend<FrameworkFixtures>({
 
   newUsers: async ({ adminUsersPage }, use) => {
     const testData = adminUsersPage.getTestData();
-    const sharedUsername = adminUsersPage.generateRandomText("username");
+    const sharedToken = await adminUsersPage.generateRandomText();
+    const separator = testData.inputs.usernameSeparator;
+
     const firstUser = await adminUsersPage.createUserRecordViaApi(
-      sharedUsername +
-        testData.inputs.usernameSeparator +
-        testData.userSuffixes.first,
+      `${testData.userSuffixes.first}${separator}${sharedToken}`,
     );
     const secondUser = await adminUsersPage.createUserRecordViaApi(
-      sharedUsername +
-        testData.inputs.usernameSeparator +
-        testData.userSuffixes.second,
+      `${testData.userSuffixes.second}${separator}${sharedToken}`,
     );
+    const thirdUser = await adminUsersPage.createUserRecordViaApi(
+      `${testData.userSuffixes.special}${separator}${sharedToken}`,
+    );
+
     try {
-      await use([firstUser.username, secondUser.username]);
+      await use([firstUser.username, secondUser.username, thirdUser.username]);
     } finally {
       await adminUsersPage.apiDelete(testData.api.users, [
         firstUser.id,
         secondUser.id,
+        thirdUser.id,
       ]);
     }
   },
+
   jobCategoriesPage: async ({}, use) => {
     const jobCategoriesPage = new JobCategoriesPage(sharedPage);
     await jobCategoriesPage.openJobCategoriesPage();
@@ -68,7 +72,7 @@ export const test = playwrightTest.extend<FrameworkFixtures>({
         createdCategoryIds.push(createdCategory.id);
         createdCategoryNames.push(createdCategory.name);
       }
-      await jobCategoriesPage.reloadAndWaitForTable();
+      await jobCategoriesPage.reloadAndWaitForTable("jobCategories");
       return createdCategoryNames;
     };
 

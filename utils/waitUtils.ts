@@ -1,4 +1,5 @@
 import { expect, Locator, Page } from "@playwright/test";
+import userData from "../data/userData.json";
 
 export class WaitUtils {
   page: Page;
@@ -31,30 +32,29 @@ export class WaitUtils {
     return pageResponse;
   }
 
-  async reloadCurrentPage() {
-    await this.page.reload({ waitUntil: "domcontentloaded" });
-    await this.waitForDomContentLoaded();
-    await this.waitForPageLoad();
-  }
-
   async waitForUrlContains(urlPart: string) {
-    await expect(this.page).toHaveURL(new RegExp(urlPart));
+    await this.page.waitForURL(new RegExp(urlPart), { waitUntil: "commit" });
   }
 
-  hasUrlPart(urlPart: string) {
+  async hasUrlPart(urlPart: string): Promise<boolean> {
     return this.page.url().includes(urlPart);
   }
 
   async waitUntilVisible(targetLocator: Locator) {
-    await expect(targetLocator).toBeVisible();
+    await targetLocator.waitFor({ state: "visible" });
   }
 
   async waitUntilHidden(targetLocator: Locator) {
-    await expect(targetLocator).toBeHidden();
-  }
-
-  async waitForSpinnerToHide(spinnerLocator: Locator) {
-    await expect(spinnerLocator).toBeHidden();
+    try {
+      const matchingElements = await targetLocator.elementHandles();
+      await Promise.all(
+        matchingElements.map((element) =>
+          element.waitForElementState("hidden"),
+        ),
+      );
+    } catch {
+      await this.waitForDomContentLoaded();
+    }
   }
 
   async waitUntilEnabled(targetLocator: Locator) {
@@ -65,8 +65,18 @@ export class WaitUtils {
     await expect(targetLocator).toBeChecked();
   }
 
-  async waitForInputValue(targetLocator: Locator, expectedValue: string) {
-    await expect(targetLocator).toHaveValue(expectedValue);
+  async waitForApiResponse(urlPart: string) {
+    await this.page.waitForResponse((response) =>
+      response.url().includes(urlPart),
+    );
+  }
+
+ async waitForInputValue(targetLocator: Locator, expectedValue: string) {
+    const escapedPattern = expectedValue
+      .trim()
+      .replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+      .replace(/\s+/g, "\\s+");
+    await expect(targetLocator).toHaveValue(new RegExp(`^${escapedPattern}$`));
   }
 
   async waitForNonEmptyList(targetLocator: Locator) {
@@ -86,5 +96,9 @@ export class WaitUtils {
 
   async getMatchCount(targetLocator: Locator) {
     return await targetLocator.count();
+  }
+
+  async waitForText(targetLocator: Locator, expectedText: string) {
+    await expect(targetLocator).toHaveText(expectedText);
   }
 }

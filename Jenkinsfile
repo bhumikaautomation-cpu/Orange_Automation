@@ -10,7 +10,7 @@ pipeline {
     }
 
     parameters {
-        choice(name: 'ENVIRONMENT', choices: ['qa', 'staging', 'prod'], description: 'Target environment')
+        choice(name: 'ENVIRONMENT', choices: ['qa'], description: 'Target environment') 
         choice(name: 'BROWSER', choices: ['chromium', 'firefox', 'webkit', 'all'], description: 'Browser to run')
         string(name: 'GREP_TAG', defaultValue: '', description: 'Optional test tag to run (e.g., @smoke)')
     }
@@ -31,6 +31,26 @@ pipeline {
     }
 
     stages {
+        stage('Validate Parameters') { 
+            steps { 
+                script { 
+                    def allowedEnvs = ['qa'] 
+                    def allowedBrowsers = ['chromium', 'firefox', 'webkit', 'all'] 
+                    def cleanTag = (params.GREP_TAG ?: '').trim() 
+
+                    if (!allowedEnvs.contains(params.ENVIRONMENT)) { 
+                        error("Unsupported environment: ${params.ENVIRONMENT}") 
+                    } 
+                    if (!allowedBrowsers.contains(params.BROWSER)) { 
+                        error("Unsupported browser: ${params.BROWSER}") 
+                    } 
+                    if (cleanTag && !(cleanTag ==~ /^@[a-zA-Z0-9_-]+$/)) { 
+                        error('GREP_TAG must look like @smoke or @regression.') 
+                    } 
+                } 
+            } 
+        } 
+
         stage('Clean Workspace') {
             steps {
                 sh 'rm -rf test-results playwright-report blob-report'
@@ -47,7 +67,7 @@ pipeline {
             }
         }
 
-         stage('Type Check') {
+        stage('Type Check') {
             steps {
                 sh 'npx tsc --noEmit'
             }
@@ -55,14 +75,24 @@ pipeline {
 
         stage('Run Playwright Tests') {
             steps {
-                script {
-                    def projectFlag = params.BROWSER == 'all' ? '' : "--project=${params.BROWSER}"
-                    def grepFlag = params.GREP_TAG?.trim() ? "--grep \"${params.GREP_TAG.trim()}\"" : ''
-
+                withEnv([ 
+                    "TARGET_BROWSER=${params.BROWSER}", 
+                    "VALIDATED_GREP=${(params.GREP_TAG ?: '').trim()}" 
+                ]) { 
                     catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
-                        sh "npx playwright test ${projectFlag} --workers=${env.WORKERS} ${grepFlag}"
+                        sh '''
+                            if [ "$TARGET_BROWSER" = "all" ] && [ -z "$VALIDATED_GREP" ]; then
+                                npx playwright test --workers="$WORKERS"
+                            elif [ "$TARGET_BROWSER" = "all" ]; then
+                                npx playwright test --workers="$WORKERS" --grep "$VALIDATED_GREP"
+                            elif [ -z "$VALIDATED_GREP" ]; then
+                                npx playwright test --workers="$WORKERS" --project="$TARGET_BROWSER"
+                            else
+                                npx playwright test --workers="$WORKERS" --project="$TARGET_BROWSER" --grep "$VALIDATED_GREP"
+                            fi
+                        ''' 
                     }
-                }
+                } 
             }
 
             post {
