@@ -148,6 +148,11 @@ export class CommonPage extends Actions {
     await this.buttonByName("confirmDelete");
   headerCheckbox = async () =>
     await this.findLocator(TEST_KEYS.locatorTypes.headerCheckboxLocator, "");
+  paginationPageButton = async (pageNumber: number) =>
+    this.page
+      .locator(this.getTestData().selectors.paginationFirstPage)
+      .getByText(String(pageNumber), { exact: true });
+
 
   async getDefaultEmployee() {
     if (!CommonPage.cachedEmployee) {
@@ -188,7 +193,10 @@ export class CommonPage extends Actions {
       userRoleId: testData.userDetails.created.roleId,
       empNumber: employee.empNumber,
     });
-    return { username, id: response.data?.id };
+    return {
+      username: response.data?.userName ?? username,
+      id: response.data?.id,
+    };
   }
 
   async openPageByUrl(pageKey: PageName) {
@@ -219,6 +227,7 @@ export class CommonPage extends Actions {
   }
 
   async resetPageState() {
+    await this.waitForLoader();
     const isCancelVisible = await this.waitUtils.isVisibleNow(
       await this.anyCancelButton(),
     );
@@ -254,14 +263,10 @@ export class CommonPage extends Actions {
     return await this.waitUtils.getMatchCount(await this.tableRows());
   }
 
-  async getColumnValues(columnKey: ColumnName) {
-    await this.waitForTableReady();
-    const testData = this.getTestData();
-    const expectedColumnLabel = testData.columns[columnKey];
-    const headerTexts = await (await this.tableHeaders()).allInnerTexts();
-    const targetColumnIndex = headerTexts.findIndex((headerText) =>
-      headerText.trim().startsWith(expectedColumnLabel),
-    );
+  async getCurrentPageColumnValues(
+    targetColumnIndex: number,
+    cellSelector: string,
+  ): Promise<string[]> {
     return await (
       await this.tableRows()
     ).evaluateAll(
@@ -274,18 +279,65 @@ export class CommonPage extends Actions {
         ),
       {
         columnIndex: targetColumnIndex,
-        cellSelector: testData.selectors.tableCell,
+        cellSelector,
       },
     );
   }
+  async getColumnValues(columnKey: ColumnName): Promise<string[]> {
+    await this.waitForTableReady();
+    const testData = this.getTestData();
+    const expectedColumnLabel = testData.columns[columnKey];
+    const headerTexts = await (await this.tableHeaders()).allInnerTexts();
+    const targetColumnIndex = headerTexts.findIndex((headerText) =>
+      headerText.trim().startsWith(expectedColumnLabel),
+    );
 
-  async isListSorted(values: string[], isAscending: boolean): Promise<boolean> {
-    const normalizedValues = values.join("\n").toLowerCase().split("\n");
-    const sortedValues = [...normalizedValues].sort();
+    const allColumnValues: string[] = [];
+    let currentPage = 1;
+
+    while (true) {
+      const pageValues = await this.getCurrentPageColumnValues(
+        targetColumnIndex,
+        testData.selectors.tableCell,
+      );
+      allColumnValues.push(...pageValues);
+
+      const nextPage = await this.paginationPageButton(currentPage + 1);
+      if ((await this.waitUtils.getMatchCount(nextPage)) === 0) {
+        break;
+      }
+      const nextPageResponse = this.waitUtils.waitForApiResponse(
+        testData.api.users,
+      );
+      await this.clickElement(nextPage);
+      await nextPageResponse;
+      await this.waitForTableReady();
+      currentPage += 1;
+    }
+
+    if (currentPage > 1) {
+      const firstPageResponse = this.waitUtils.waitForApiResponse(
+        testData.api.users,
+      );
+      await this.clickElement(await this.paginationPageButton(1));
+      await firstPageResponse;
+      await this.waitForTableReady();
+    }
+
+    return allColumnValues;
+  }
+
+  isListSorted(values: string[], isAscending: boolean): boolean {
+    const normalizedValues = values.map((cellText) =>
+      cellText.trim().toLowerCase(),
+    );
+    const sortedValues = [...normalizedValues].sort((left, right) =>
+      left.localeCompare(right),
+    );
     if (!isAscending) {
       sortedValues.reverse();
     }
-    return JSON.stringify(normalizedValues) === JSON.stringify(sortedValues);
+    return normalizedValues.join("\n") === sortedValues.join("\n");
   }
 
   async enterField(fieldKey: FieldName, valueToEnter: string) {
@@ -329,12 +381,20 @@ export class CommonPage extends Actions {
   }
 
   async clickSearchButton() {
+    const usersResponse = this.waitUtils.waitForApiResponse(
+      this.getTestData().api.users,
+    );
     await this.clickElement(await this.buttonByName("search"));
+    await usersResponse;
     await this.waitForTableReady();
   }
 
   async clickResetButton() {
+    const usersResponse = this.waitUtils.waitForApiResponse(
+      this.getTestData().api.users,
+    );
     await this.clickElement(await this.buttonByName("reset"));
+    await usersResponse;
     await this.waitForTableReady();
   }
 
@@ -516,6 +576,9 @@ export class CommonPage extends Actions {
   ) {
     await this.enterField(fieldKey, valueToEnter);
     await this.clickSaveButton();
+    await this.waitUtils.waitUntilVisible(
+      await this.fieldByName("error", fieldKey),
+    );
     await this.verifyFieldValidationError(fieldKey, expectedErrorMessage);
   }
 
@@ -541,38 +604,39 @@ export class CommonPage extends Actions {
 
   async verifyColumnSorting(
     columnKey: ColumnName,
-    firstValue: string,
-    secondValue: string,
+    expectedValues: string[],
   ) {
+    await AssertUtils.verifyColumnContainsAll(
+      () => this.getColumnValues(columnKey),
+      expectedValues,
+    );
     const landingValues = await this.getColumnValues(columnKey);
-    AssertUtils.verifyListContains(landingValues, firstValue);
-    AssertUtils.verifyListContains(landingValues, secondValue);
 
-    const isLandingAscending = await this.isListSorted(landingValues, true);
-    const isLandingDescending = await this.isListSorted(landingValues, false);
+    const isLandingAscending = this.isListSorted(landingValues, true);
+    const isLandingDescending = this.isListSorted(landingValues, false);
     AssertUtils.verifyBooleanEquals(
       isLandingAscending || isLandingDescending,
       true,
     );
 
-    let initialSortOrder: SortOrderName = TEST_KEYS.sortOrders.descendingOrder;
-    let oppositeSortOrder: SortOrderName = TEST_KEYS.sortOrders.ascendingOrder;
-    if (isLandingAscending) {
-      initialSortOrder = TEST_KEYS.sortOrders.ascendingOrder;
-      oppositeSortOrder = TEST_KEYS.sortOrders.descendingOrder;
-    }
+    const initialSortOrder: SortOrderName = isLandingAscending
+      ? TEST_KEYS.sortOrders.ascendingOrder
+      : TEST_KEYS.sortOrders.descendingOrder;
+    const oppositeSortOrder: SortOrderName = isLandingAscending
+      ? TEST_KEYS.sortOrders.descendingOrder
+      : TEST_KEYS.sortOrders.ascendingOrder;
 
     await this.sortColumn(columnKey, oppositeSortOrder);
-    await this.waitUtils.waitForValue(async () => {
-      const oppositeSortedValues = await this.getColumnValues(columnKey);
-      return await this.isListSorted(oppositeSortedValues, !isLandingAscending);
-    }, true);
+    await AssertUtils.verifyColumnSorted(
+      () => this.getColumnValues(columnKey),
+      !isLandingAscending,
+    );
 
     await this.sortColumn(columnKey, initialSortOrder);
-    await this.waitUtils.waitForValue(async () => {
-      const restoredSortedValues = await this.getColumnValues(columnKey);
-      return await this.isListSorted(restoredSortedValues, isLandingAscending);
-    }, true);
+    await AssertUtils.verifyColumnSorted(
+      () => this.getColumnValues(columnKey),
+      isLandingAscending,
+    );
   }
 
   async verifyBrokenLink(relativePath: string, simulatedStatusCode?: number) {

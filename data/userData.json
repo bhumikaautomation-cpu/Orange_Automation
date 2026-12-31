@@ -38,7 +38,8 @@
     "sortIcon": ".oxd-table-header-sort-icon",
     "sortOptionItem": "li",
     "button": "button",
-    "headerCheckbox": "[role='columnheader'] label:has(input[type='checkbox'])"
+    "headerCheckbox": "[role='columnheader'] label:has(input[type='checkbox'])",
+    "paginationFirstPage": "nav[aria-label='Pagination Navigation'] > ul > li > button"
   },
   "pages": {
     "users": {
@@ -133,8 +134,9 @@
     "password": "Pass@"
   },
   "userSuffixes": {
-    "first": "123#",
-    "second": "aaa_"
+    "first": "123_",
+    "second": "aaa_",
+    "special": "-@_"
   },
   "limits": {
     "usernameMin": 5,

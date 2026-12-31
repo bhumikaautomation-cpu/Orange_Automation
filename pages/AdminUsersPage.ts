@@ -9,6 +9,12 @@ export class AdminUsersPage extends CommonPage {
 
   async resetSearchFiltersIfChanged() {
     const { inputs } = this.getTestData();
+    const usernameValue = await (
+      await this.fieldByName(
+        TEST_KEYS.controlTypes.inputControl,
+        TEST_KEYS.fields.usernameField,
+      )
+    ).inputValue();
     const roleText = await (
       await this.fieldByName(
         TEST_KEYS.controlTypes.dropdownControl,
@@ -22,6 +28,7 @@ export class AdminUsersPage extends CommonPage {
       )
     ).innerText();
     if (
+      usernameValue !== inputs.blank ||
       !roleText.includes(inputs.dropdownDefault) ||
       !statusText.includes(inputs.dropdownDefault)
     ) {
@@ -177,12 +184,15 @@ export class AdminUsersPage extends CommonPage {
   }
 
   async verifyUsernameSorting(usernames: string[]) {
-    const [firstUser, secondUser] = usernames;
-    await this.searchSharedUserGroup();
+    const testData = this.getTestData();
+    const usersResponse = this.waitUtils.waitForApiResponse(
+      testData.api.users,
+    );
+    await this.openPath(testData.pages.users.path);
+    await usersResponse;
     await this.verifyColumnSorting(
       TEST_KEYS.columns.usernameColumn,
-      firstUser,
-      secondUser,
+      usernames,
     );
   }
 
@@ -248,7 +258,7 @@ export class AdminUsersPage extends CommonPage {
       inputs.dropdownDefault,
     );
   }
-    async editUserPassword(username: string, newPassword: string) {
+  async editUserPassword(username: string, newPassword: string) {
     await this.openEditUserForm(username);
     await this.toggleField(TEST_KEYS.fields.changePasswordCheckbox);
     await this.enterField(TEST_KEYS.fields.passwordField, newPassword);
@@ -318,7 +328,7 @@ export class AdminUsersPage extends CommonPage {
       await this.apiDelete(testData.api.users, [createdUser.id]);
     }
   }
-    async verifyRecordsFoundVisible() {
+  async verifyRecordsFoundVisible() {
     await AssertUtils.verifyVisible(await this.recordsFoundText());
   }
 }

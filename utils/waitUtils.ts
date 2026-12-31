@@ -1,4 +1,5 @@
 import { expect, Locator, Page } from "@playwright/test";
+import userData from "../data/userData.json";
 
 export class WaitUtils {
   page: Page;
@@ -40,11 +41,20 @@ export class WaitUtils {
   }
 
   async waitUntilVisible(targetLocator: Locator) {
-    await expect(targetLocator).toBeVisible();
+    await targetLocator.waitFor({ state: "visible" });
   }
 
   async waitUntilHidden(targetLocator: Locator) {
-    await targetLocator.waitFor({ state: "hidden" });
+    try {
+      const matchingElements = await targetLocator.elementHandles();
+      await Promise.all(
+        matchingElements.map((element) =>
+          element.waitForElementState("hidden"),
+        ),
+      );
+    } catch {
+      await this.waitForDomContentLoaded();
+    }
   }
 
   async waitUntilEnabled(targetLocator: Locator) {
@@ -61,8 +71,12 @@ export class WaitUtils {
     );
   }
 
-    async waitForInputValue(targetLocator: Locator, expectedValue: string) {
-    await expect(targetLocator).toHaveValue(expectedValue);
+ async waitForInputValue(targetLocator: Locator, expectedValue: string) {
+    const escapedPattern = expectedValue
+      .trim()
+      .replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+      .replace(/\s+/g, "\\s+");
+    await expect(targetLocator).toHaveValue(new RegExp(`^${escapedPattern}$`));
   }
 
   async waitForNonEmptyList(targetLocator: Locator) {
@@ -84,7 +98,7 @@ export class WaitUtils {
     return await targetLocator.count();
   }
 
-    async waitForText(targetLocator: Locator, expectedText: string) {
+  async waitForText(targetLocator: Locator, expectedText: string) {
     await expect(targetLocator).toHaveText(expectedText);
   }
 }

@@ -154,7 +154,7 @@ export class Actions {
     await targetLocator.blur();
   }
 
-    async typeAutocompleteText(targetLocator: Locator, textToEnter: string) {
+  async typeAutocompleteText(targetLocator: Locator, textToEnter: string) {
     await targetLocator.clear();
     await targetLocator.click();
     await targetLocator.pressSequentially(textToEnter);
@@ -188,7 +188,13 @@ export class Actions {
         data: requestBody,
       });
     }
-    return await apiResponse.json();
+    const responseBody = await apiResponse.json();
+    if (!apiResponse.ok()) {
+      throw new Error(
+        `POST ${apiEndpoint} failed (${apiResponse.status()}): ${JSON.stringify(responseBody)}`,
+      );
+    }
+    return responseBody;
   }
 
   async apiDelete(apiEndpoint: string, recordIds: (number | undefined)[]) {
