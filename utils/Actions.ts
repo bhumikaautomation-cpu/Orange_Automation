@@ -148,8 +148,8 @@ export class Actions {
   }
 
   async enterText(targetLocator: Locator, textToEnter: string) {
-    await targetLocator.clear();
     await targetLocator.click();
+    await targetLocator.clear();
     await targetLocator.fill(textToEnter);
     await targetLocator.blur();
   }

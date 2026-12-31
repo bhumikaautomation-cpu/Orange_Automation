@@ -184,7 +184,7 @@
     "required": "Required",
     "requiredHint": "* Required",
     "noRecords": "No Records Found",
-    "recordsFoundPattern": "\\(\\d+\\)\\s+Records?\\s+Found",
+    "recordsFoundPattern": "\\(\\d+\\)\\s*[Rr]ecords?\\s*[Ff]ound",
     "autocompleteSkip": [
       "Searching",
       "No Records Found"

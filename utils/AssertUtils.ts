@@ -2,7 +2,11 @@ import { expect, Locator } from "@playwright/test";
 
 export class AssertUtils {
   static async verifyVisible(targetLocator: Locator) {
-    await expect(targetLocator).toBeVisible();
+    await targetLocator.waitFor({ state: "visible" });
+  }
+
+  static async verifyHidden(targetLocator: Locator) {
+    await expect(targetLocator).toBeHidden();
   }
 
   static async verifyEnabled(targetLocator: Locator) {

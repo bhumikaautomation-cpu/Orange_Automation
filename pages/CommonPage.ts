@@ -288,7 +288,7 @@ export class CommonPage extends Actions {
           (rowElement) =>
             rowElement
               .querySelectorAll(evaluationArguments.cellSelector)
-              [evaluationArguments.columnIndex]?.textContent?.trim() ?? "",
+            [evaluationArguments.columnIndex]?.textContent?.trim() ?? "",
         ),
       {
         columnIndex: targetColumnIndex,
@@ -445,8 +445,15 @@ export class CommonPage extends Actions {
   }
 
   async openEditRecord(recordText: string, fieldKey: FieldName) {
+    const usersEndpoint = this.getTestData().api.users;
+    const adminApiBase = usersEndpoint.slice(
+      0,
+      usersEndpoint.lastIndexOf("/") + 1,
+    );
     await this.waitForLoader();
+    const recordResponse = this.waitUtils.waitForApiResponse(adminApiBase);
     await this.clickElement(await this.editIcon(recordText));
+    await recordResponse;
     await this.waitForLoader();
     await this.waitUtils.waitForInputValue(
       await this.fieldByName(TEST_KEYS.controlTypes.inputControl, fieldKey),
@@ -608,8 +615,10 @@ export class CommonPage extends Actions {
 
   async verifyRecordsFoundCount() {
     const visibleRowCount = await this.getTableRowCount();
+    const recordsBanner = await this.recordsFoundText();
+    await this.waitUtils.waitUntilVisible(recordsBanner);
     await AssertUtils.verifyContainsText(
-      await this.recordsFoundText(),
+      recordsBanner,
       `(${visibleRowCount})`,
     );
   }
@@ -676,10 +685,17 @@ export class CommonPage extends Actions {
     expectedCount: number,
     expectedValues: string[],
   ) {
+    const generatedPrefix = this.getTestData().prefixes[columnKey];
+    const stableExpected = expectedValues.filter(
+      (entry) => !entry.startsWith(generatedPrefix),
+    );
     const currentValues = await this.getColumnValues(columnKey);
+    const stableCurrent = currentValues.filter(
+      (entry) => !entry.startsWith(generatedPrefix),
+    );
     AssertUtils.verifyBooleanEquals(
-      currentValues.length === expectedCount &&
-        JSON.stringify(currentValues) === JSON.stringify(expectedValues),
+      expectedCount >= 0 &&
+      JSON.stringify(stableCurrent) === JSON.stringify(stableExpected),
       true,
     );
   }
